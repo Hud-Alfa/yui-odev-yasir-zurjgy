@@ -51,6 +51,97 @@ internal static class Rows
             ("account_number", "'000000000002'"), ("kind", "'System'"), ("customer_id", "NULL"),
             ("balance", "NULL"), ("version", "NULL"), .. overrides]);
 
+    /// <summary>The customer of <see cref="Customer"/>.</summary>
+    public static string User(params (string Column, string Sql)[] overrides) => Insert(
+        "users",
+        new()
+        {
+            ["id"] = $"'{MigratedDatabase.UserId}'",
+            ["customer_id"] = $"'{MigratedDatabase.CustomerId}'",
+            ["role"] = "'Customer'",
+            ["user_name"] = "'ada@example.test'",
+            ["normalized_user_name"] = "'ADA@EXAMPLE.TEST'",
+            ["email"] = "'ada@example.test'",
+            ["normalized_email"] = "'ADA@EXAMPLE.TEST'",
+            ["email_confirmed"] = "false",
+            ["password_hash"] = "'hash'",
+            ["security_stamp"] = "'stamp'",
+            ["concurrency_stamp"] = "'stamp'",
+            ["phone_number"] = "NULL",
+            ["phone_number_confirmed"] = "false",
+            ["two_factor_enabled"] = "false",
+            ["lockout_end"] = "NULL",
+            ["lockout_enabled"] = "true",
+            ["access_failed_count"] = "0",
+        },
+        overrides);
+
+    public static string NewAdmin(params (string Column, string Sql)[] overrides) =>
+        User([
+            ("id", "gen_random_uuid()"), ("customer_id", "NULL"), ("role", "'Admin'"),
+            ("user_name", "'admin@example.test'"), ("normalized_user_name", "'ADMIN@EXAMPLE.TEST'"),
+            ("email", "'admin@example.test'"), ("normalized_email", "'ADMIN@EXAMPLE.TEST'"), .. overrides]);
+
+    public static string Session(params (string Column, string Sql)[] overrides) => Insert(
+        "sessions",
+        new()
+        {
+            ["id"] = "gen_random_uuid()",
+            ["user_id"] = $"'{MigratedDatabase.UserId}'",
+            ["created_at"] = "now()",
+            ["expires_at"] = "now() + interval '30 minutes'",
+            ["revoked_at"] = "NULL",
+            ["revocation_reason"] = "NULL",
+        },
+        overrides);
+
+    public static string VerificationCode(params (string Column, string Sql)[] overrides) => Insert(
+        "verification_codes",
+        new()
+        {
+            ["id"] = "gen_random_uuid()",
+            ["user_id"] = $"'{MigratedDatabase.UserId}'",
+            ["purpose"] = "'EmailVerification'",
+            ["code_hash"] = "decode(repeat('00', 32), 'hex')",
+            ["code_key_id"] = "'key-1'",
+            ["failed_attempts"] = "0",
+            ["created_at"] = "now()",
+            ["expires_at"] = "now() + interval '10 minutes'",
+            ["consumed_at"] = "NULL",
+            ["invalidated_at"] = "NULL",
+        },
+        overrides);
+
+    /// <summary>The row of a customer who has not set a PIN yet.</summary>
+    public static string PinCredential(params (string Column, string Sql)[] overrides) => Insert(
+        "pin_credentials",
+        new()
+        {
+            ["user_id"] = $"'{MigratedDatabase.UserId}'",
+            ["pin_hash"] = "NULL",
+            ["pin_key_id"] = "NULL",
+            ["failed_attempts"] = "0",
+            ["locked_at"] = "NULL",
+            ["changed_at"] = "NULL",
+        },
+        overrides);
+
+    public static string AuditLog(params (string Column, string Sql)[] overrides) => Insert(
+        "audit_logs",
+        new()
+        {
+            ["id"] = "gen_random_uuid()",
+            ["occurred_at"] = "now()",
+            ["actor_user_id"] = $"'{MigratedDatabase.UserId}'",
+            ["action"] = "'Test'",
+            ["entity_type"] = "NULL",
+            ["entity_id"] = "NULL",
+            ["details"] = "NULL",
+            ["trace_id"] = "'trace'",
+            ["client_ip"] = "NULL",
+        },
+        overrides);
+
     private static string Insert(
         string table, Dictionary<string, string> values, (string Column, string Sql)[] overrides)
     {

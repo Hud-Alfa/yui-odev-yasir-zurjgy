@@ -110,7 +110,7 @@ public class HealthTests
 
         // Npgsql alone needs 6 s here: its query timeout plus two attempts to send a cancel request.
         Assert.InRange(elapsed.Elapsed, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
-        await WaitForLogAsync(api, "with status Unhealthy");
+        await api.WaitForLogAsync("with status Unhealthy");
         Assert.Contains($"Database is not reachable ({nameof(TimeoutException)}", api.Output);
     }
 
@@ -124,7 +124,7 @@ public class HealthTests
         using var api = await StartAsync(connection.ConnectionString);
         using var http = Client(api);
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/health/ready", Ct)).StatusCode);
-        await WaitForLogAsync(api, "Request finished");
+        await api.WaitForLogAsync("Request finished");
         var earlierLog = api.Output.Length;
 
         proxy.Freeze();
@@ -136,12 +136,13 @@ public class HealthTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
 
         // Logged after anything the check, the health check service and Kestrel have to say.
-        await WaitForLogAsync(api, "Request finished", count: 2);
+        await api.WaitForLogAsync("Request finished", count: 2);
         var log = api.Output[earlierLog..];
         Assert.DoesNotContain("Database is not reachable", log);
-        Assert.DoesNotContain("warn:", log);
-        Assert.DoesNotContain("fail:", log);
-        Assert.DoesNotContain("crit:", log);
+        Assert.Contains("\"LogLevel\":\"Information\"", log);
+        Assert.DoesNotContain("\"LogLevel\":\"Warning\"", log);
+        Assert.DoesNotContain("\"LogLevel\":\"Error\"", log);
+        Assert.DoesNotContain("\"LogLevel\":\"Critical\"", log);
     }
 
     [Fact]
@@ -176,22 +177,10 @@ public class HealthTests
         Assert.Equal("Unhealthy", await response.Content.ReadAsStringAsync(Ct));
     }
 
-    // The log is written asynchronously but in order, so everything that was logged before
-    // the given text is there once the text shows up.
-    private static async Task WaitForLogAsync(ApiProcess api, string text, int count = 1)
-    {
-        var waited = Stopwatch.StartNew();
-        while (api.Output.Split(text).Length <= count)
-        {
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10), $"'{text}' was not logged {count} time(s).");
-            await Task.Delay(50, Ct);
-        }
-    }
-
     private static async Task AssertLogHasNoSecretAsync(ApiProcess api, string secret)
     {
         // The framework logs this line after the check's own.
-        await WaitForLogAsync(api, "with status Unhealthy");
+        await api.WaitForLogAsync("with status Unhealthy");
 
         Assert.Contains("Database is not reachable", api.Output);
         Assert.DoesNotContain(secret, api.Output);

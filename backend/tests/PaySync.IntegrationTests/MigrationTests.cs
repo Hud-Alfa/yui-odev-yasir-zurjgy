@@ -19,8 +19,17 @@ public class MigrationTests
     [
         "__EFMigrationsHistory paysync_migrator",
         "accounts paysync_migrator",
+        "audit_logs paysync_migrator",
         "customers paysync_migrator",
         "guard_closed_account paysync_migrator",
+        "pin_credentials paysync_migrator",
+        "reject_mutation paysync_migrator",
+        "sessions paysync_migrator",
+        "user_claims paysync_migrator",
+        "user_logins paysync_migrator",
+        "user_tokens paysync_migrator",
+        "users paysync_migrator",
+        "verification_codes paysync_migrator",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -40,6 +49,74 @@ public class MigrationTests
         Assert.Equal(
             [$"{MigratedDatabase.SystemAccountId} 000000000001 System TRY Active"],
             await QueryAsync(database, "SELECT concat_ws(' ', id, account_number, kind, currency, status) FROM accounts"));
+    }
+
+    [Fact]
+    public async Task Second_migration_upgrades_a_database_that_has_the_first_one()
+    {
+        await using var database = await TestDatabase.CreateAsync(Ct);
+        await using var context = database.CreateMigratorContext();
+        await context.Database.MigrateAsync("CustomersAccounts", Ct);
+        Assert.Equal(4, (await OwnersAsync(database)).Count());
+        await context.Database.ExecuteSqlRawAsync(Rows.Customer(), Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.Account(), Ct);
+
+        await context.Database.MigrateAsync(Ct);
+
+        Assert.Equal(MigratedObjects, await OwnersAsync(database));
+        Assert.Equal(["1"], await QueryAsync(database, "SELECT count(*) FROM customers"));
+        Assert.Equal(["2"], await QueryAsync(database, "SELECT count(*) FROM accounts"));
+        await context.Database.ExecuteSqlRawAsync(Rows.User(), Ct);
+    }
+
+    [Fact]
+    public async Task Second_migration_creates_only_the_planned_indexes()
+    {
+        await using var database = await TestDatabase.CreateAsync(Ct);
+        await using var context = database.CreateMigratorContext();
+        await context.Database.MigrateAsync(Ct);
+
+        Assert.Equal(
+            [
+                "audit_logs pk_audit_logs",
+                "customers ix_customers_status_created_at_id",
+                "customers pk_customers",
+                "customers uq_customers_customer_number",
+                "pin_credentials pk_pin_credentials",
+                "sessions pk_sessions",
+                "user_claims ix_user_claims_user_id",
+                "user_claims pk_user_claims",
+                "user_logins ix_user_logins_user_id",
+                "user_logins pk_user_logins",
+                "user_tokens pk_user_tokens",
+                "users pk_users",
+                "users uq_users_customer_id",
+                "users uq_users_normalized_email",
+                "users uq_users_normalized_user_name",
+                "verification_codes ix_verification_codes_user_id_purpose_created_at",
+                "verification_codes pk_verification_codes",
+                "verification_codes uq_verification_codes_active",
+            ],
+            (await QueryAsync(
+                database,
+                """
+                SELECT tablename || ' ' || indexname FROM pg_indexes
+                WHERE schemaname = 'public' AND tablename NOT IN ('accounts', '__EFMigrationsHistory')
+                """)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Second_migration_restricts_deletes_and_fixes_the_search_path_of_its_function()
+    {
+        await using var database = await TestDatabase.CreateAsync(Ct);
+        await using var context = database.CreateMigratorContext();
+        await context.Database.MigrateAsync(Ct);
+
+        // 'r' is ON DELETE RESTRICT.
+        Assert.Equal(["r"], await QueryAsync(
+            database, "SELECT DISTINCT confdeltype::text FROM pg_constraint WHERE contype = 'f'"));
+        Assert.Equal(["search_path=pg_catalog, pg_temp"], await QueryAsync(
+            database, "SELECT array_to_string(proconfig, ';') FROM pg_proc WHERE proname = 'reject_mutation'"));
     }
 
     [Fact]
@@ -93,21 +170,7 @@ public class MigrationTests
             info.Environment["PAYSYNC_MIGRATOR_CONNECTION"] = connection;
         }
 
-        using var process = Process.Start(info)!;
-        try
-        {
-            var stdout = process.StandardOutput.ReadToEndAsync(Ct);
-            var stderr = process.StandardError.ReadToEndAsync(Ct);
-            await process.WaitForExitAsync(Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
-            return (process.ExitCode, await stdout + await stderr);
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-        }
+        return await ProcessRunner.RunAsync(info);
     }
 
     // Sorted here because the database collation ignores the leading underscores.

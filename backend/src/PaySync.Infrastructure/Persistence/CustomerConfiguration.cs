@@ -24,6 +24,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 
         builder.HasKey(c => c.Id).HasName("pk_customers");
         builder.HasIndex(c => c.CustomerNumber).IsUnique().HasDatabaseName("uq_customers_customer_number");
+        builder.HasIndex(c => new { c.Status, c.CreatedAt, c.Id }).HasDatabaseName("ix_customers_status_created_at_id");
 
         builder.Property(c => c.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(c => c.CustomerNumber).HasColumnName("customer_number").HasMaxLength(10);

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Text.RegularExpressions;
+using System.Text.Json;
 
 namespace PaySync.IntegrationTests;
 
@@ -25,29 +25,41 @@ internal sealed class ApiProcess : IDisposable
     /// <summary>Everything the Api has written to stdout and stderr so far.</summary>
     public string Output => string.Join(Environment.NewLine, _output);
 
-    public static async Task<ApiProcess> StartAsync(string? connectionString, CancellationToken ct)
+    /// <summary>
+    /// Waits until this many lines contain the text. The log is written asynchronously but in
+    /// order, so everything that was logged before the text is there once the text shows up.
+    /// </summary>
+    public async Task WaitForLogAsync(string text, int count = 1)
     {
-        var dll = ApiDllPath();
-        var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+        var waited = Stopwatch.StartNew();
+        while (_output.Count(line => line.Contains(text)) < count)
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            // appsettings.json is resolved from the content root, which defaults to the cwd.
-            WorkingDirectory = Path.GetDirectoryName(dll)!,
-        };
-        info.ArgumentList.Add(dll);
-        info.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
-        info.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
-        // Logs the end of each request, which is how tests know that a request is over.
-        info.Environment["Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics"] = "Information";
-        info.Environment.Remove("ConnectionStrings__PaySync");
-        if (connectionString is not null)
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10), $"'{text}' was not logged {count} time(s).");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>Runs the Api until it exits by itself.</summary>
+    public static Task<(int ExitCode, string Output)> RunToExitAsync(
+        string? connectionString, string[] args, params (string Name, string? Value)[] settings)
+    {
+        var info = CreateStartInfo(connectionString, "Production", settings);
+        foreach (var arg in args)
         {
-            info.Environment["ConnectionStrings__PaySync"] = connectionString;
+            info.ArgumentList.Add(arg);
         }
 
+        return ProcessRunner.RunAsync(info);
+    }
+
+    /// <param name="settings">Environment variables; null removes one.</param>
+    public static async Task<ApiProcess> StartAsync(
+        string? connectionString,
+        CancellationToken ct,
+        string environment = "Production",
+        params (string Name, string? Value)[] settings)
+    {
+        var info = CreateStartInfo(connectionString, environment, settings);
         var output = new ConcurrentQueue<string>();
         var started = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
         var contentRoot = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -55,16 +67,14 @@ internal sealed class ApiProcess : IDisposable
         process.OutputDataReceived += (_, e) =>
         {
             output.Enqueue(e.Data ?? "");
-            var match = e.Data is null ? null : Regex.Match(e.Data, @"Now listening on:\s*(http://\S+)");
-            if (match?.Success == true)
+            if (ReadLogState(e.Data, "address") is { } listening)
             {
-                started.TrySetResult(new Uri(match.Groups[1].Value));
+                started.TrySetResult(new Uri(listening));
             }
 
-            var root = e.Data is null ? null : Regex.Match(e.Data, @"Content root path:\s*(.+)");
-            if (root?.Success == true)
+            if (ReadLogState(e.Data, "ContentRoot") is { } root)
             {
-                contentRoot.TrySetResult(root.Groups[1].Value.Trim());
+                contentRoot.TrySetResult(root);
             }
         };
         // Keep draining stderr so a full pipe cannot block the child.
@@ -86,7 +96,7 @@ internal sealed class ApiProcess : IDisposable
 
             // Proves appsettings.json sits in the content root the Api actually uses.
             var actualRoot = await contentRoot.Task.WaitAsync(ct);
-            var expectedRoot = Path.GetDirectoryName(dll)!;
+            var expectedRoot = info.WorkingDirectory;
             if (!Path.TrimEndingDirectorySeparator(actualRoot).Equals(expectedRoot, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException($"Unexpected content root '{actualRoot}', expected '{expectedRoot}'.");
@@ -102,7 +112,60 @@ internal sealed class ApiProcess : IDisposable
         }
     }
 
-    // The project reference only orders the build (ReferenceOutputAssembly=false); the Api
+    // Log lines are JSON. Returns a value from the state of a message, or null.
+    private static string? ReadLogState(string? line, string name)
+    {
+        if (line is null || !line.StartsWith('{'))
+        {
+            return null;
+        }
+
+        using var json = JsonDocument.Parse(line);
+        return json.RootElement.GetProperty("Category").GetString() == "Microsoft.Hosting.Lifetime"
+            && json.RootElement.TryGetProperty("State", out var state)
+            && state.TryGetProperty(name, out var value)
+                ? value.GetString()
+                : null;
+    }
+
+    private static ProcessStartInfo CreateStartInfo(
+        string? connectionString, string environment, (string Name, string? Value)[] settings)
+    {
+        var dll = ApiDllPath();
+        var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            // appsettings.json is resolved from the content root, which defaults to the cwd.
+            WorkingDirectory = Path.GetDirectoryName(dll)!,
+        };
+        info.ArgumentList.Add(dll);
+        info.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
+        info.Environment["ASPNETCORE_ENVIRONMENT"] = environment;
+        // Logs the end of each request, which is how tests know that a request is over.
+        info.Environment["Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics"] = "Information";
+        info.Environment.Remove("ConnectionStrings__PaySync");
+        if (connectionString is not null)
+        {
+            info.Environment["ConnectionStrings__PaySync"] = connectionString;
+        }
+
+        info.Environment["Jwt__SigningKey"] = TestJwt.Key;
+        foreach (var (name, value) in settings)
+        {
+            info.Environment[name] = value;
+            if (value is null)
+            {
+                info.Environment.Remove(name);
+            }
+        }
+
+        return info;
+    }
+
+    // The Api
     // runs from its own output folder, same configuration and TFM as this test assembly.
     private static string ApiDllPath()
     {

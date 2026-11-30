@@ -292,6 +292,7 @@ public class SchemaConstraintTests(MigratedDatabase db) : IClassFixture<Migrated
         Assert.Equal(
             [
                 "CREATE INDEX ix_accounts_customer_id_created_at_id ON public.accounts USING btree (customer_id, created_at, id)",
+                "CREATE INDEX ix_customers_status_created_at_id ON public.customers USING btree (status, created_at, id)",
                 "CREATE UNIQUE INDEX pk_accounts ON public.accounts USING btree (id)",
                 "CREATE UNIQUE INDEX pk_customers ON public.customers USING btree (id)",
                 "CREATE UNIQUE INDEX uq_accounts_account_number ON public.accounts USING btree (account_number)",

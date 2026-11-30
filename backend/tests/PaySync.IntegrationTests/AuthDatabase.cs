@@ -1,0 +1,125 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using PaySync.Domain.Customers;
+using PaySync.Domain.Users;
+using PaySync.Infrastructure.Identity;
+
+namespace PaySync.IntegrationTests;
+
+/// <summary>
+/// A migrated database for tests that commit. It adds users and sessions as the owner,
+/// because the product cannot create most of them yet.
+/// </summary>
+public sealed class AuthDatabase : IAsyncLifetime
+{
+    public const string Password = "correct horse battery";
+
+    private static int s_customerNumber = 1_000_000_000;
+
+    private TestDatabase? _database;
+
+    /// <summary>Connects as paysync_app, like the Api does.</summary>
+    public string AppConnection => Database.AppConnection;
+
+    private TestDatabase Database => _database ?? throw new InvalidOperationException("Not initialized.");
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        _database = await TestDatabase.CreateAsync(Ct);
+        await using var context = _database.CreateMigratorContext();
+        await context.Database.MigrateAsync(Ct);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
+    }
+
+    public async Task ExecuteAsync(string sql)
+    {
+        await using var context = Database.CreateMigratorContext();
+        await context.Database.ExecuteSqlRawAsync(sql, Ct);
+    }
+
+    internal async Task<List<string>> QueryAsync(string sql)
+    {
+        await using var session = await RolledBackSession.OpenAsync(Database.MigratorConnection);
+        return await session.QueryAsync(sql);
+    }
+
+    internal Task<RolledBackSession> OpenAsync() => RolledBackSession.OpenAsync(Database.MigratorConnection);
+
+    internal Task<User> AddAdminAsync() => AddUserAsync(UserRole.Admin, customerId: null);
+
+    internal async Task<User> AddCustomerAsync(CustomerStatus status)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var customer = new Customer
+        {
+            Id = Guid.CreateVersion7(),
+            CustomerNumber = $"{Interlocked.Increment(ref s_customerNumber)}",
+            FirstName = "Ada",
+            LastName = "Yilmaz",
+            Status = status,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        await using (var context = Database.CreateMigratorContext())
+        {
+            context.Customers.Add(customer);
+            await context.SaveChangesAsync(Ct);
+        }
+
+        return await AddUserAsync(UserRole.Customer, customer.Id);
+    }
+
+    internal async Task<Guid> AddSessionAsync(User user, TimeSpan? expiresIn = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var session = new Session
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = user.Id,
+            CreatedAt = now.AddHours(-1),
+            ExpiresAt = now + (expiresIn ?? TimeSpan.FromMinutes(10)),
+        };
+        await using var context = Database.CreateMigratorContext();
+        context.Sessions.Add(session);
+        await context.SaveChangesAsync(Ct);
+        return session.Id;
+    }
+
+    /// <summary>A valid token with its own session.</summary>
+    internal async Task<string> AddTokenAsync(User user) =>
+        TestJwt.Create(TestJwt.Claims(user.Id, await AddSessionAsync(user)));
+
+    private async Task<User> AddUserAsync(UserRole role, Guid? customerId)
+    {
+        var id = Guid.CreateVersion7();
+        var email = $"{id:N}@example.test";
+        var hasher = new PasswordHasher<User>(Options.Create(new PasswordHasherOptions { IterationCount = 220_000 }));
+        var user = new User
+        {
+            Id = id,
+            Role = role,
+            CustomerId = customerId,
+            UserName = email,
+            NormalizedUserName = email.ToUpperInvariant(),
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            PasswordHash = hasher.HashPassword(null!, Password),
+            SecurityStamp = Guid.NewGuid().ToString(),
+            LockoutEnabled = true,
+        };
+        await using var context = Database.CreateMigratorContext();
+        context.Users.Add(user);
+        await context.SaveChangesAsync(Ct);
+        return user;
+    }
+}

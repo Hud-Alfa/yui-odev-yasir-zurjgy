@@ -1,15 +1,35 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using PaySync.Domain.Accounts;
 using PaySync.Domain.Customers;
+using PaySync.Infrastructure.Auditing;
+using PaySync.Infrastructure.Identity;
 
 namespace PaySync.Infrastructure.Persistence;
 
-public sealed class PaySyncDbContext(DbContextOptions<PaySyncDbContext> options) : DbContext(options)
+public sealed class PaySyncDbContext(DbContextOptions<PaySyncDbContext> options)
+    : IdentityUserContext<User, Guid>(options)
 {
     public DbSet<Customer> Customers => Set<Customer>();
 
     public DbSet<Account> Accounts => Set<Account>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PaySyncDbContext).Assembly);
+    public DbSet<Session> Sessions => Set<Session>();
+
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+
+        // Parent rows are never deleted, so a foreign key gets an index only when a query needs it.
+        configurationBuilder.Conventions.Remove<ForeignKeyIndexConvention>();
+    }
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.ApplyConfigurationsFromAssembly(typeof(PaySyncDbContext).Assembly);
+    }
 }

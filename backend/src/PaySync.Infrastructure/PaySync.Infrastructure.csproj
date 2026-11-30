@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\PaySync.Application\PaySync.Application.csproj" />
+    <ProjectReference Include="..\PaySync.Domain\PaySync.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,62 @@
+# Local notes and assistant files
+/notlar/
+/yui_*_odevi.md
+/PROGRESS.md
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.mcp.json
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+*.pfx
+*.p12
+*.pem
+*.key
+
+# .NET
+[Bb]in/
+[Oo]bj/
+artifacts/
+TestResults/
+coverage/
+*.coverage
+coverage.*.xml
+*.user
+*.suo
+*.binlog
+efbundle
+efbundle.exe
+
+# Node
+node_modules/
+dist/
+.vite/
+.expo/
+web-build/
+*.tsbuildinfo
+npm-debug.log*
+
+# Database dumps and load test output
+*.dump
+*.backup
+/load-tests/results/
+
+# Logs, editors and OS
+logs/
+*.log
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Original brand sources; final app assets live in frontend/assets/
+/icon.svg
+/icon.png
+/markakimligi.png

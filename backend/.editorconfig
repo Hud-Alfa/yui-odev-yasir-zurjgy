@@ -18,3 +18,7 @@ dotnet_style_qualification_for_field = false:warning
 
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+# Migrations run once, so reusing their column arrays gains nothing.
+[src/**/Migrations/*.cs]
+dotnet_diagnostic.CA1861.severity = none

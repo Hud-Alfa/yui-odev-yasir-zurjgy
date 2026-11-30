@@ -1,0 +1,53 @@
+# Local development. Copy .env.example to .env and fill it in first.
+name: paysync-dev
+
+services:
+  db:
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: paysync
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      # The image trusts connections from inside the container unless told otherwise.
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+      PAYSYNC_MIGRATOR_PASSWORD: ${PAYSYNC_MIGRATOR_PASSWORD:?set it in .env}
+      PAYSYNC_APP_PASSWORD: ${PAYSYNC_APP_PASSWORD:?set it in .env}
+    ports:
+      - "127.0.0.1:${PAYSYNC_DB_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data in a versioned directory below this path.
+      - db-data:/var/lib/postgresql
+      # Runs only when db-data is empty.
+      - ./backend/db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP on purpose: the server that runs the init scripts listens on the Unix socket only.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # One-off job: docker compose run --rm migrate
+  migrate:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
+    profiles: [tools]
+    command: ["bash", "/src/scripts/container.sh", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    user: "1654:1654"
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1280m
+    environment:
+      HOME: /home/app
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      PAYSYNC_MIGRATOR_CONNECTION: Host=db;Database=paysync;Username=paysync_migrator
+      # Npgsql reads PGPASSWORD, so the password needs no connection string escaping.
+      PGPASSWORD: ${PAYSYNC_MIGRATOR_PASSWORD:?set it in .env}
+    volumes:
+      - ./backend:/src:ro
+
+volumes:
+  db-data:

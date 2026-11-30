@@ -1,0 +1,54 @@
+# Run through ./test.ps1, which also cleans up and returns the exit code of the tests.
+# Every password here is fake: the database has no published port and lives in memory.
+name: paysync-test
+
+services:
+  tests:
+    image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
+    command: ["bash", "/src/scripts/container.sh", "verify"]
+    depends_on:
+      db:
+        condition: service_healthy
+    # "app", the non-root user of the .NET images.
+    user: "1654:1654"
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1280m
+    environment:
+      HOME: /home/app
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      # No build server may outlive the command that started it.
+      MSBUILDDISABLENODEREUSE: "1"
+      UseSharedCompilation: "false"
+      PAYSYNC_TEST_ADMIN_CONNECTION: Host=db;Database=postgres;Username=postgres;Password=test-only-admin
+      PAYSYNC_TEST_MIGRATOR_CONNECTION: Host=db;Username=paysync_migrator;Password=test-only-migrator
+      PAYSYNC_TEST_APP_CONNECTION: Host=db;Username=paysync_app;Password=test-only-app
+    volumes:
+      - ./backend:/src:ro
+
+  db:
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    environment:
+      # Same as development: 02-database.sql must not run on the "postgres" database.
+      POSTGRES_DB: paysync
+      POSTGRES_PASSWORD: test-only-admin
+      # The image trusts connections from inside the container unless told otherwise.
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+      PAYSYNC_MIGRATOR_PASSWORD: test-only-migrator
+      PAYSYNC_APP_PASSWORD: test-only-app
+    # Covers the image's VOLUME path, so Docker creates no anonymous volume.
+    tmpfs:
+      - /var/lib/postgresql:size=384m
+    volumes:
+      - ./backend/db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP on purpose: the server that runs the init scripts listens on the Unix socket only.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

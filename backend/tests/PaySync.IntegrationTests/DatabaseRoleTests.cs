@@ -1,0 +1,166 @@
+using Npgsql;
+
+namespace PaySync.IntegrationTests;
+
+public class DatabaseRoleTests(MigratedDatabase db) : IClassFixture<MigratedDatabase>
+{
+    [Fact]
+    public async Task App_can_insert_and_read()
+    {
+        await using var session = await db.AsAppAsync();
+
+        Assert.Equal(1, await session.ExecuteAsync(Rows.NewCustomer()));
+        Assert.Equal(1, await session.ExecuteAsync(Rows.NewAccount()));
+        Assert.Equal(["2"], await session.QueryAsync("SELECT count(*) FROM customers"));
+        // Includes the system account.
+        Assert.Equal(["3"], await session.QueryAsync("SELECT count(*) FROM accounts"));
+    }
+
+    // Walks the real column list, so a column added later is covered as forbidden by default.
+    [Theory]
+    [InlineData(
+        "customers", MigratedDatabase.CustomerId,
+        "first_name,last_name,phone,status,transaction_limit,updated_at")]
+    [InlineData("accounts", MigratedDatabase.AccountId, "balance,closed_at,status,updated_at,version")]
+    public async Task App_can_update_only_the_allowed_columns(string table, string id, string allowed)
+    {
+        await using var session = await db.AsAppAsync();
+        var columns = await session.QueryAsync(
+            $"""
+            SELECT attname::text FROM pg_attribute
+            WHERE attrelid = '{table}'::regclass AND attnum > 0 AND NOT attisdropped
+            ORDER BY attname::text COLLATE "C"
+            """);
+        var allowedColumns = allowed.Split(',');
+        Assert.Equal(allowedColumns, columns.Intersect(allowedColumns));
+
+        foreach (var column in columns)
+        {
+            var update = $"UPDATE {table} SET {column} = {column} WHERE id = '{id}'";
+            if (allowedColumns.Contains(column))
+            {
+                Assert.Equal(1, await session.ExecuteAsync(update));
+            }
+            else
+            {
+                Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await session.FailsAsync(update)).SqlState);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("customers", "FOR SHARE")]
+    [InlineData("customers", "FOR NO KEY UPDATE")]
+    [InlineData("accounts", "FOR SHARE")]
+    [InlineData("accounts", "FOR NO KEY UPDATE")]
+    public async Task App_can_lock_rows(string table, string locking)
+    {
+        await using var session = await db.AsAppAsync();
+
+        Assert.NotEmpty(await session.QueryAsync($"SELECT id FROM {table} {locking}"));
+    }
+
+    [Theory]
+    [InlineData("DELETE FROM customers")]
+    [InlineData("DELETE FROM accounts")]
+    [InlineData("TRUNCATE accounts")]
+    [InlineData("TRUNCATE customers, accounts")]
+    [InlineData("CREATE TABLE intruder (id int)")]
+    [InlineData("CREATE TEMP TABLE intruder (id int)")]
+    [InlineData("CREATE SCHEMA intruder")]
+    [InlineData("CREATE FUNCTION intruder() RETURNS int LANGUAGE sql AS 'SELECT 1'")]
+    [InlineData("CREATE INDEX intruder ON accounts (status)")]
+    [InlineData("ALTER TABLE customers ADD COLUMN intruder int")]
+    [InlineData("ALTER TABLE accounts ADD COLUMN intruder int")]
+    [InlineData("ALTER TABLE accounts DISABLE TRIGGER guard_closed_account")]
+    [InlineData("DROP TRIGGER guard_closed_account ON accounts")]
+    [InlineData("DROP FUNCTION guard_closed_account() CASCADE")]
+    [InlineData("DROP TABLE accounts")]
+    [InlineData("DROP TABLE customers CASCADE")]
+    [InlineData("""SELECT * FROM "__EFMigrationsHistory" """)]
+    [InlineData("""INSERT INTO "__EFMigrationsHistory" VALUES ('x', 'x')""")]
+    [InlineData("""UPDATE "__EFMigrationsHistory" SET "ProductVersion" = 'x'""")]
+    [InlineData("""DELETE FROM "__EFMigrationsHistory" """)]
+    [InlineData("""TRUNCATE "__EFMigrationsHistory" """)]
+    [InlineData("""DROP TABLE "__EFMigrationsHistory" """)]
+    [InlineData("SET ROLE paysync_migrator")]
+    public async Task App_is_denied(string sql)
+    {
+        await using var session = await db.AsAppAsync();
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await session.FailsAsync(sql)).SqlState);
+    }
+
+    [Theory]
+    [InlineData("CREATE ROLE intruder")]
+    [InlineData("CREATE SCHEMA intruder")]
+    [InlineData("CREATE TEMP TABLE intruder (id int)")]
+    [InlineData("SET ROLE paysync_app")]
+    public async Task Migrator_is_denied(string sql)
+    {
+        await using var session = await db.AsMigratorAsync();
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await session.FailsAsync(sql)).SqlState);
+    }
+
+    [Theory]
+    [InlineData("PAYSYNC_TEST_MIGRATOR_CONNECTION", "postgres")]
+    [InlineData("PAYSYNC_TEST_MIGRATOR_CONNECTION", "template1")]
+    [InlineData("PAYSYNC_TEST_APP_CONNECTION", "postgres")]
+    [InlineData("PAYSYNC_TEST_APP_CONNECTION", "template1")]
+    public async Task Roles_cannot_connect_to_the_maintenance_databases(string variable, string database)
+    {
+        await using var connection = new NpgsqlConnection(TestDatabase.ConnectionTo(database, variable));
+
+        var error = await Assert.ThrowsAsync<PostgresException>(
+            () => connection.OpenAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+    }
+
+    [Fact]
+    public async Task Roles_can_log_in_but_have_no_special_attributes_or_memberships()
+    {
+        await using var session = await db.AsMigratorAsync();
+
+        Assert.Equal(
+            ["paysync_app", "paysync_migrator"],
+            await session.QueryAsync(
+                """
+                SELECT rolname::text FROM pg_roles
+                WHERE rolname IN ('paysync_app', 'paysync_migrator') AND rolcanlogin
+                    AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)
+                ORDER BY 1
+                """));
+        Assert.Empty(await session.QueryAsync(
+            """
+            SELECT member::regrole::text FROM pg_auth_members
+            WHERE member::regrole::text LIKE 'paysync%' OR roleid::regrole::text LIKE 'paysync%'
+            """));
+    }
+
+    [Fact]
+    public async Task Public_has_no_privileges_on_the_database_schema_tables_or_trigger_function()
+    {
+        await using var session = await db.AsMigratorAsync();
+
+        Assert.Empty(await session.QueryAsync(
+            """
+            SELECT 'database ' || a.privilege_type
+            FROM pg_database d, aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+            WHERE d.datname IN (current_database(), 'postgres', 'template1') AND a.grantee = 0
+            UNION ALL
+            SELECT 'schema ' || a.privilege_type
+            FROM pg_namespace n, aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) a
+            WHERE n.nspname = 'public' AND a.grantee = 0
+            UNION ALL
+            SELECT c.relname || ' ' || a.privilege_type
+            FROM pg_class c, aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND a.grantee = 0
+            UNION ALL
+            SELECT p.proname || ' ' || a.privilege_type
+            FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+            WHERE p.pronamespace = 'public'::regnamespace AND a.grantee = 0
+            """));
+    }
+}

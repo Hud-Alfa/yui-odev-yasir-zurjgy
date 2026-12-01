@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 namespace PaySync.Infrastructure.Payments;
 
-internal static class ReferenceNumber
+internal static partial class ReferenceNumber
 {
     /// <summary>Çakışmada denenen numara sayısı.</summary>
     public const int MaxAttempts = 3;
@@ -14,4 +15,9 @@ internal static class ReferenceNumber
 
     public static string Create(DateTimeOffset now) => FormattableString.Invariant(
         $"TRX-{TimeZoneInfo.ConvertTime(now, s_istanbul):yyyyMMdd}-{RandomNumberGenerator.GetString(Alphabet, 12)}");
+
+    public static bool IsValid(string text) => Format().IsMatch(text);
+
+    [GeneratedRegex(@"\ATRX-[0-9]{8}-[0-9A-HJKMNP-TV-Z]{12}\z")]
+    private static partial Regex Format();
 }

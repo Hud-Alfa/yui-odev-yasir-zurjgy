@@ -3,6 +3,7 @@ namespace PaySync.Domain.Common;
 public static class ErrorCodes
 {
     public const string ValidationFailed = "VALIDATION_FAILED";
+    public const string InvalidCursor = "INVALID_CURSOR";
     public const string Unauthenticated = "UNAUTHENTICATED";
     public const string InvalidCredentials = "INVALID_CREDENTIALS";
     public const string EmailNotVerified = "EMAIL_NOT_VERIFIED";

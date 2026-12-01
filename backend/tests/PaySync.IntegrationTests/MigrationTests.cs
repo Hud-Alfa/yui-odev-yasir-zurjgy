@@ -15,6 +15,8 @@ public class MigrationTests
         SELECT proname || ' ' || proowner::regrole FROM pg_proc WHERE pronamespace = 'public'::regnamespace
         """;
 
+    private const string IndexesSql = "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY indexdef";
+
     private static readonly string[] MigratedObjects =
     [
         "__EFMigrationsHistory paysync_migrator",
@@ -119,6 +121,89 @@ public class MigrationTests
     }
 
     [Fact]
+    public async Task Fourth_migration_only_adds_indexes_to_a_filled_database()
+    {
+        const string transactionId = "019acf00-0000-7000-8000-0000000000e1";
+        await using var database = await TestDatabase.CreateAsync(Ct);
+        await using var context = database.CreateMigratorContext();
+        await context.Database.MigrateAsync("PaymentsLedger", Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.Customer(), Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.Account(("balance", "100"), ("version", "1")), Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.User(), Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.PaymentAuthorization(), Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.Transaction(), Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.Transaction(("id", $"'{transactionId}'")), Ct);
+        await using (var posting = await context.Database.BeginTransactionAsync(Ct))
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                $"UPDATE transactions SET status = 'Succeeded', completed_at = now() WHERE id = '{transactionId}'", Ct);
+            await context.Database.ExecuteSqlRawAsync(
+                Rows.LedgerEntry(("transaction_id", $"'{transactionId}'")), Ct);
+            await context.Database.ExecuteSqlRawAsync(
+                Rows.LedgerEntry(
+                    ("transaction_id", $"'{transactionId}'"),
+                    ("account_id", $"'{MigratedDatabase.SystemAccountId}'"),
+                    ("direction", "'Debit'"),
+                    ("balance_after", "NULL"),
+                    ("account_version", "NULL")),
+                Ct);
+            await posting.CommitAsync(Ct);
+        }
+
+        var before = await StateAsync();
+        var indexes = await QueryAsync(database, IndexesSql);
+        Assert.Equal(2, before.Count(row => row.StartsWith("ledger_entries ", StringComparison.Ordinal)));
+
+        await context.Database.MigrateAsync("HistoryReportIndexes", Ct);
+
+        Assert.Equal(before, await StateAsync());
+        var migrated = await QueryAsync(database, IndexesSql);
+        Assert.Empty(indexes.Except(migrated));
+        Assert.Equal(
+            [
+                "CREATE INDEX ix_ledger_entries_account_id_posted_at ON public.ledger_entries "
+                + "USING btree (account_id, posted_at)",
+                "CREATE INDEX ix_ledger_entries_posted_at ON public.ledger_entries USING btree (posted_at)",
+                "CREATE INDEX ix_transactions_created_at ON public.transactions USING btree (created_at)",
+                "CREATE INDEX ix_transactions_destination_account_id_created_at_id ON public.transactions "
+                + "USING btree (destination_account_id, created_at, id)",
+                "CREATE INDEX ix_transactions_source_account_id_created_at_id ON public.transactions "
+                + "USING btree (source_account_id, created_at, id)",
+            ],
+            migrated.Except(indexes).Order(StringComparer.Ordinal));
+
+        await context.Database.MigrateAsync("PaymentsLedger", Ct);
+        Assert.Equal(before, await StateAsync());
+        Assert.Equal(indexes, await QueryAsync(database, IndexesSql));
+
+        // Veri, kolonlar, kısıtlar, trigger'lar, fonksiyonlar ve bütün yetkiler.
+        Task<List<string>> StateAsync() => QueryAsync(
+            database,
+            """
+            SELECT line FROM (
+                SELECT 'customers ' || t::text FROM customers t
+                UNION ALL SELECT 'accounts ' || t::text FROM accounts t
+                UNION ALL SELECT 'users ' || t::text FROM users t
+                UNION ALL SELECT 'payment_authorizations ' || t::text FROM payment_authorizations t
+                UNION ALL SELECT 'transactions ' || t::text FROM transactions t
+                UNION ALL SELECT 'ledger_entries ' || t::text FROM ledger_entries t
+                UNION ALL SELECT concat_ws(' ', 'column', attrelid::regclass, attnum, attname,
+                    format_type(atttypid, atttypmod), attnotnull, attacl)
+                FROM pg_attribute JOIN pg_class c ON c.oid = attrelid
+                WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+                UNION ALL SELECT concat_ws(' ', 'table', relname, relowner::regrole, relacl) FROM pg_class
+                WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
+                UNION ALL SELECT concat_ws(' ', 'constraint', conrelid::regclass, conname, pg_get_constraintdef(oid))
+                FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+                UNION ALL SELECT concat_ws(' ', 'trigger', pg_get_triggerdef(oid), tgenabled)
+                FROM pg_trigger WHERE NOT tgisinternal
+                UNION ALL SELECT concat_ws(' ', 'function', pg_get_functiondef(oid), proacl)
+                FROM pg_proc WHERE pronamespace = 'public'::regnamespace) AS state(line)
+            ORDER BY line
+            """);
+    }
+
+    [Fact]
     public async Task Migrations_create_only_the_planned_indexes()
     {
         await using var database = await TestDatabase.CreateAsync(Ct);
@@ -131,13 +216,18 @@ public class MigrationTests
                 "customers ix_customers_status_created_at_id",
                 "customers pk_customers",
                 "customers uq_customers_customer_number",
+                "ledger_entries ix_ledger_entries_account_id_posted_at",
+                "ledger_entries ix_ledger_entries_posted_at",
                 "ledger_entries pk_ledger_entries",
                 "ledger_entries uq_ledger_entries_account_id_account_version",
                 "ledger_entries uq_ledger_entries_transaction_id_direction",
                 "payment_authorizations pk_payment_authorizations",
                 "pin_credentials pk_pin_credentials",
                 "sessions pk_sessions",
+                "transactions ix_transactions_created_at",
+                "transactions ix_transactions_destination_account_id_created_at_id",
                 "transactions ix_transactions_pending_created_at_id",
+                "transactions ix_transactions_source_account_id_created_at_id",
                 "transactions pk_transactions",
                 "transactions uq_transactions_authorization_id",
                 "transactions uq_transactions_initiated_by_user_id_idempotency_key",

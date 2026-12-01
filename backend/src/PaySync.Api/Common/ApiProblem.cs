@@ -48,6 +48,7 @@ internal static class ApiProblem
         context,
         code switch
         {
+            ErrorCodes.InvalidCursor => StatusCodes.Status400BadRequest,
             ErrorCodes.NotFound => StatusCodes.Status404NotFound,
             ErrorCodes.ConcurrencyConflict or ErrorCodes.InvalidStateTransition or ErrorCodes.TransactionInProgress =>
                 StatusCodes.Status409Conflict,

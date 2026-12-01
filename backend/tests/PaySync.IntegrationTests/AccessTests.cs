@@ -24,6 +24,7 @@ public sealed class AccessTests(CodeFixture fixture)
     [InlineData("POST", "customers/{customer}/accounts", """{"currency":"TRY"}""", false)]
     [InlineData("GET", "customers/{customer}/accounts", null, false)]
     [InlineData("GET", "accounts/{account}", null, false)]
+    [InlineData("GET", "accounts/{account}/transactions", null, false)]
     [InlineData("PATCH", "accounts/{account}/status", """{"status":"Passive","reason":"Because"}""", true)]
     public async Task Records_are_only_for_their_owner_and_admins(string method, string path, string? body, bool adminOnly)
     {

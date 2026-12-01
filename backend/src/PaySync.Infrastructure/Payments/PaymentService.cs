@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,7 +94,7 @@ internal sealed partial class PaymentService(
 
             type = TransactionType.Transfer;
             recipientId = recipient.Id;
-            recipientName = $"{Mask(recipient.FirstName)} {Mask(recipient.LastName)}";
+            recipientName = AccountMask.MaskName(recipient.FirstName, recipient.LastName);
         }
 
         var authorization = new PaymentAuthorization
@@ -447,12 +446,10 @@ internal sealed partial class PaymentService(
         }
 
         TransactionAccount? View(Account? account, string? maskedName) =>
-            account is null ? null
-            : account.CustomerId == caller.CustomerId ? new TransactionAccount(account.AccountNumber)
-            : new TransactionAccount($"********{account.AccountNumber[^4..]}", maskedName);
+            account is null
+                ? null
+                : AccountMask.View(account.AccountNumber, account.CustomerId, caller.CustomerId, maskedName);
     }
-
-    private static string Mask(string name) => $"{StringInfo.GetNextTextElement(name)}***";
 
     [LoggerMessage(
         LogLevel.Error, "Payment {TransactionId} hit a temporary failure ({ExceptionTypes}, SQLSTATE {SqlState}).")]

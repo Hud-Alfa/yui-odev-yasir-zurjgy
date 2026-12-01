@@ -310,9 +310,15 @@ namespace PaySync.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_ledger_entries");
 
+                    b.HasIndex("PostedAt")
+                        .HasDatabaseName("ix_ledger_entries_posted_at");
+
                     b.HasIndex("AccountId", "AccountVersion")
                         .IsUnique()
                         .HasDatabaseName("uq_ledger_entries_account_id_account_version");
+
+                    b.HasIndex("AccountId", "PostedAt")
+                        .HasDatabaseName("ix_ledger_entries_account_id_posted_at");
 
                     b.HasIndex("TransactionId", "Direction")
                         .IsUnique()
@@ -509,6 +515,9 @@ namespace PaySync.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("uq_transactions_authorization_id");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_transactions_created_at");
+
                     b.HasIndex("ReferenceNumber")
                         .IsUnique()
                         .HasDatabaseName("uq_transactions_reference_number");
@@ -520,6 +529,12 @@ namespace PaySync.Infrastructure.Persistence.Migrations
                     b.HasIndex("InitiatedByUserId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("uq_transactions_initiated_by_user_id_idempotency_key");
+
+                    b.HasIndex("DestinationAccountId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_transactions_destination_account_id_created_at_id");
+
+                    b.HasIndex("SourceAccountId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_transactions_source_account_id_created_at_id");
 
                     b.ToTable("transactions", null, t =>
                         {

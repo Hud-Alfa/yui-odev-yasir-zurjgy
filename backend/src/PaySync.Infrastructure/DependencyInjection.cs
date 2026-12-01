@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<ITransactionHistory, TransactionHistory>();
         services.AddSingleton<PaymentProcessor>();
         services.AddSingleton<TransactionRunner>();
         services.AddScoped<PasswordCheck>();

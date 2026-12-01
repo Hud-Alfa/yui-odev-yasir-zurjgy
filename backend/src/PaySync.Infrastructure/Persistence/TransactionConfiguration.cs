@@ -48,6 +48,11 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
             .HasDatabaseName("uq_transactions_initiated_by_user_id_idempotency_key");
         builder.HasIndex(t => new { t.CreatedAt, t.Id }).HasFilter("status = 'Pending'")
             .HasDatabaseName("ix_transactions_pending_created_at_id");
+        builder.HasIndex(t => new { t.SourceAccountId, t.CreatedAt, t.Id })
+            .HasDatabaseName("ix_transactions_source_account_id_created_at_id");
+        builder.HasIndex(t => new { t.DestinationAccountId, t.CreatedAt, t.Id })
+            .HasDatabaseName("ix_transactions_destination_account_id_created_at_id");
+        builder.HasIndex(t => t.CreatedAt).HasDatabaseName("ix_transactions_created_at");
         builder.HasOne<User>().WithMany().HasForeignKey(t => t.InitiatedByUserId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_transactions_users_initiated_by_user_id");
         builder.HasOne<PaymentAuthorization>().WithOne().HasForeignKey<Transaction>(t => t.AuthorizationId)

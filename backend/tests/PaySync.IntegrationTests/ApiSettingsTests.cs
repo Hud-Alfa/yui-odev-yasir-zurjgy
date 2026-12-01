@@ -200,7 +200,7 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         Assert.Equal(
             [
                 "/api/v1/accounts/{id} get", "/api/v1/accounts/{id}/deposits post",
-                "/api/v1/accounts/{id}/status patch",
+                "/api/v1/accounts/{id}/status patch", "/api/v1/accounts/{id}/transactions get",
                 "/api/v1/auth/email-verification post", "/api/v1/auth/email-verification/resend post",
                 "/api/v1/auth/login post", "/api/v1/auth/logout post",
                 "/api/v1/customers get", "/api/v1/customers post",
@@ -211,6 +211,7 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
                 "/api/v1/me get", "/api/v1/me/pin post", "/api/v1/me/pin/codes post",
                 "/api/v1/me/transaction-limit put",
                 "/api/v1/payment-authorizations/{id}/confirm post",
+                "/api/v1/transactions/{reference} get",
                 "/api/v1/transfers/authorizations post", "/api/v1/withdrawals/authorizations post",
             ],
             paths.EnumerateObject()
@@ -545,6 +546,23 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "429 application/problem+json ProblemDetails RATE_LIMITED",
         "500 application/problem+json ProblemDetails INTERNAL_ERROR, INTEGRITY_CHECK_FAILED",
         "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get accounts/{id}/transactions?cursor,from,limit,maxAmount,minAmount,sort,to,type",
+        "List the transactions of an account, page by page", null, true,
+        "200 application/json TransactionPage",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED, INVALID_CURSOR",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get transactions/{reference}", "Get a transaction by its number", null, true,
+        "200 application/json TransactionResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
     public async Task Docs_describe_the_endpoints(
         string endpoint, string summary, string? request, bool needsToken, params string[] responses)
     {
@@ -560,6 +578,7 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
                     ? ["header Idempotency-Key"]
                     : Array.Empty<string>(),
                 .. parts[1].Contains("{id}") ? ["path id"] : Array.Empty<string>(),
+                .. parts[1].Contains("{reference}") ? ["path reference"] : Array.Empty<string>(),
                 .. parts.Length > 2 ? parts[2].Split(',').Select(p => $"query {p}") : [],
             ],
             operation.TryGetProperty("parameters", out var parameters)
@@ -631,6 +650,13 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "sourceAccount:null|TransactionAccountResponse", "status:TransactionStatus", "type:TransactionType")]
     [InlineData(
         "TransactionAccountResponse", "accountNumber", "accountNumber:string", "maskedName:null|string")]
+    [InlineData("TransactionPage", "items", "items:AccountTransactionResponse[]", "nextCursor:null|string")]
+    [InlineData(
+        "AccountTransactionResponse", "amount,createdAt,currency,direction,reference,status,type",
+        "amount:string", "balanceAfter:null|string", "completedAt:null|string", "createdAt:string",
+        "currency:string", "description:null|string", "destinationAccount:null|TransactionAccountResponse",
+        "direction:LedgerDirection", "reference:string", "sourceAccount:null|TransactionAccountResponse",
+        "status:TransactionStatus", "type:TransactionType")]
     [InlineData("PinCodeRequest", "password", "password:string")]
     [InlineData("SetPinRequest", "code,password,pin", "code:string", "password:string", "pin:string")]
     [InlineData(
@@ -653,6 +679,44 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
             fields,
             schema.GetProperty("properties").EnumerateObject()
                 .Select(p => $"{p.Name}:{DescribeType(p.Value)}").Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Docs_describe_the_history_parameters()
+    {
+        const string instant =
+            @"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})";
+        const string amount = @"(0|[1-9][0-9]{0,16})(\.[0-9]{1,2})?";
+        string[] keywords = ["minimum", "maximum", "pattern", "default"];
+        var document = await GetDocumentAsync();
+
+        var parameters = document.GetProperty("paths").GetProperty("/api/v1/accounts/{id}/transactions")
+            .GetProperty("get").GetProperty("parameters").EnumerateArray()
+            .Where(p => p.GetProperty("in").GetString() == "query").ToList();
+
+        Assert.DoesNotContain(parameters, p => p.TryGetProperty("required", out var required) && required.GetBoolean());
+        Assert.Equal(
+            [
+                "cursor string",
+                $"from string pattern={instant}",
+                "limit integer minimum=1 maximum=100 default=20",
+                $"maxAmount string pattern={amount}",
+                $"minAmount string pattern={amount}",
+                "sort string pattern=-?(createdAt|amount) default=-createdAt",
+                $"to string pattern={instant}",
+                "type TransactionType",
+            ],
+            parameters.Select(p =>
+            {
+                var schema = p.GetProperty("schema");
+                return $"{p.GetProperty("name")} {DescribeType(schema)}" + string.Concat(
+                    keywords.Where(name => schema.TryGetProperty(name, out _))
+                        .Select(name => $" {name}={schema.GetProperty(name)}"));
+            }).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["Deposit", "Withdrawal", "Transfer"],
+            document.GetProperty("components").GetProperty("schemas").GetProperty("TransactionType")
+                .GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
     }
 
     [Theory]

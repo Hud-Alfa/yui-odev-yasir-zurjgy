@@ -28,6 +28,9 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
             .HasDatabaseName("uq_ledger_entries_transaction_id_direction");
         builder.HasIndex(e => new { e.AccountId, e.AccountVersion }).IsUnique()
             .HasDatabaseName("uq_ledger_entries_account_id_account_version");
+        builder.HasIndex(e => new { e.AccountId, e.PostedAt })
+            .HasDatabaseName("ix_ledger_entries_account_id_posted_at");
+        builder.HasIndex(e => e.PostedAt).HasDatabaseName("ix_ledger_entries_posted_at");
         builder.HasOne<Transaction>().WithMany().HasForeignKey(e => e.TransactionId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_ledger_entries_transactions_transaction_id");
         builder.HasOne<Account>().WithMany().HasForeignKey(e => e.AccountId)

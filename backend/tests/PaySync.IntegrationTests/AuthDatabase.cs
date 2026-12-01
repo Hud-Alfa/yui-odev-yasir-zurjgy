@@ -53,6 +53,9 @@ public sealed class AuthDatabase : IAsyncLifetime
 
     internal Task<RolledBackSession> OpenAsync() => RolledBackSession.OpenAsync(Database.MigratorConnection);
 
+    // Yalnızca superuser'ın yapabildiği işler için: deadlock_timeout ayarı, başka oturumu sonlandırma.
+    internal Task<RolledBackSession> OpenAdminAsync() => RolledBackSession.OpenAsync(Database.AdminConnection);
+
     internal Task<User> AddAdminAsync() => AddUserAsync(UserRole.Admin, customerId: null, emailConfirmed: true);
 
     internal async Task<User> AddCustomerAsync(CustomerStatus status, bool emailConfirmed = true)

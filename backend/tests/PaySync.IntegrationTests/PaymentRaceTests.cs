@@ -111,7 +111,10 @@ public sealed class PaymentRaceTests(PaymentFixture fixture) : PaymentTest(fixtu
         }
 
         await (await transfer).AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "ACCOUNT_PASSIVE");
+        Assert.Equal(
+            ["Deposit Succeeded 2", "Transfer Failed ACCOUNT_PASSIVE 0"], await Fixture.ReadTransactionsAsync(payer));
         Assert.Equal("50.00 1", await Fixture.ReadAccountAsync(payer));
+        Assert.Equal("0.00 0", await Fixture.ReadAccountAsync(recipient));
     }
 
     [Fact]
@@ -144,7 +147,11 @@ public sealed class PaymentRaceTests(PaymentFixture fixture) : PaymentTest(fixtu
         Assert.Equal(TransactionStatus.Succeeded, (await transfer).Status);
         Assert.Equal(HttpStatusCode.OK, (await passive).StatusCode);
         Assert.Equal("ACCOUNT_PASSIVE", (await Api.ProcessAsync(id)).ErrorCode);
+        Assert.Equal(
+            ["Deposit Succeeded 2", "Withdrawal Failed ACCOUNT_PASSIVE 0", "Transfer Succeeded 2"],
+            await Fixture.ReadTransactionsAsync(payer));
         Assert.Equal("40.00 2", await Fixture.ReadAccountAsync(payer));
+        Assert.Equal("10.00 1", await Fixture.ReadAccountAsync(recipient));
     }
 
     [Fact]

@@ -275,6 +275,9 @@ public sealed class PaymentTests(PaymentFixture fixture) : PaymentTest(fixture),
         Assert.Equal(
             failure.GetProperty("transactionReference").GetString(),
             repeated.GetProperty("transactionReference").GetString());
+        // Kullanılmış yetkilendirme başka ayrıntıyla ilk sonucu vermez.
+        await (await Fixture.ConfirmAsync(payer, authorization, detailsHash: new string('0', 64)))
+            .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "AUTHORIZATION_MISMATCH");
         Assert.Equal("0 used", await Fixture.ReadAuthorizationAsync(authorization));
         Assert.Equal(before, await Fixture.ReadTransactionsAsync(payer));
 

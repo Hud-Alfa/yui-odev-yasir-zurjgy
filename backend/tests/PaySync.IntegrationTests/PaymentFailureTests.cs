@@ -201,9 +201,11 @@ public sealed class PaymentFailureTests(PaymentFixture fixture)
         }
     }
 
-    // Sırasıyla TX1'in komutunda, TX2'nin SaveChanges'inde (EF sarmalar) ve TX2'nin COMMIT'inde.
+    // Sırasıyla TX1'in komutunda ve COMMIT'inde, TX2'nin SaveChanges'inde (EF sarmalar) ve COMMIT'inde.
     [Theory]
     [InlineData("TRIGGER test_fault BEFORE INSERT ON transactions", false)]
+    [InlineData(
+        "CONSTRAINT TRIGGER test_fault AFTER INSERT ON transactions DEFERRABLE INITIALLY DEFERRED", false)]
     [InlineData("TRIGGER test_fault BEFORE INSERT ON ledger_entries", true)]
     [InlineData(
         "CONSTRAINT TRIGGER test_fault AFTER INSERT ON ledger_entries DEFERRABLE INITIALLY DEFERRED", true)]
@@ -264,6 +266,82 @@ public sealed class PaymentFailureTests(PaymentFixture fixture)
         Assert.Contains($"SQLSTATE {PostgresErrorCodes.LockNotAvailable}", api.Log.Output);
         Assert.Equal(
             ["Deposit Succeeded 2", "Withdrawal Pending 0"], await Fixture.ReadTransactionsAsync(_payer));
+    }
+
+    // 55P03 sonrası istemci aynı yetkilendirmeyle tekrarlar; PIN sayılmadığı için para bir kez taşınır.
+    [Fact]
+    public async Task Request_repeated_after_a_lock_timeout_moves_the_money_once()
+    {
+        await using var api = await PaymentApi.StartAsync(
+            Db.AppConnection, ("Payments:LockTimeoutMilliseconds", "200"));
+        await using (var blocker = await Db.OpenAsync())
+        {
+            await blocker.ExecuteAsync(
+                $"SELECT 1 FROM pin_credentials WHERE user_id = '{_payer.User.Id}' FOR NO KEY UPDATE");
+            await AssertUnavailableAsync(
+                Fixture.ConfirmAsync(_payer, _authorization, http: api.Http), isRecorded: false);
+        }
+
+        Assert.Equal("0 unused", await Fixture.ReadAuthorizationAsync(_authorization));
+        Assert.Equal(["Deposit Succeeded 2"], await Fixture.ReadTransactionsAsync(_payer));
+        var first = await Fixture.ConfirmAsync(_payer, _authorization, http: api.Http);
+        var again = await Fixture.ConfirmAsync(_payer, _authorization, http: api.Http);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(await first.Content.ReadAsStringAsync(Ct), await again.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(
+            ["Deposit Succeeded 2", "Withdrawal Succeeded 2"], await Fixture.ReadTransactionsAsync(_payer));
+        Assert.Equal("40.00 2", await Fixture.ReadAccountAsync(_payer));
+    }
+
+    // COMMIT sunucuda sürerken bağlantı kopar: kalıcı durum okunduğunda satır yoktur, sonra COMMIT kalıcı olur.
+    // Yeniden denenmez; işlem Pending kalır ve recovery başarısız yapar.
+    [Fact]
+    public async Task Commit_that_shows_up_after_the_read_is_left_to_recovery()
+    {
+        var key = PaymentFixture.NewKey();
+        await Fixture.AddTriggerAsync(
+            "CONSTRAINT TRIGGER test_fault AFTER INSERT ON transactions DEFERRABLE INITIALLY DEFERRED",
+            "PERFORM pg_advisory_xact_lock(42)");
+
+        await WithLostCommitAnswersAsync(async api =>
+        {
+            await using (var blocker = await Db.OpenAsync())
+            {
+                await blocker.ExecuteAsync("SELECT pg_advisory_xact_lock(42)");
+                await AssertUnavailableAsync(Fixture.DepositAsync(_payer, "10", key, api.Http), isRecorded: false);
+
+                // COMMIT sunucuda hâlâ bekliyor, satır görünmez.
+                await Fixture.WaitForBlockedAsync(1, 1);
+                Assert.Equal(["Deposit Succeeded 2"], await Fixture.ReadTransactionsAsync(_payer));
+                await blocker.ExecuteAsync("COMMIT");
+            }
+
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (await Db.QueryAsync($"SELECT 1 FROM transactions WHERE idempotency_key = '{key}'") is not ["1"])
+            {
+                Assert.True(DateTime.UtcNow < deadline, "The commit did not complete.");
+                await Task.Delay(50, Ct);
+            }
+
+            Assert.Equal(1, api.Faults.Attempts);
+        }, dropsAtCommit: true);
+
+        // Aynı anahtarla tekrar kimsenin işlemine dokunmaz.
+        var pending = await (await Fixture.DepositAsync(_payer, "10", key))
+            .AssertProblemAsync(HttpStatusCode.Conflict, "TRANSACTION_IN_PROGRESS");
+        var reference = pending.GetProperty("transactionReference").GetString()!;
+        Assert.Equal("50.00 1", await Fixture.ReadAccountAsync(_payer));
+        Api.Clock.Offset = TimeSpan.FromMinutes(3);
+        // Sınıfın diğer testlerinden kalan Pending işlemler de sonuçlanır.
+        Assert.NotEqual(0, await Api.Recovery.RecoverAsync(Ct));
+        var failed = await (await Fixture.DepositAsync(_payer, "10", key))
+            .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "PROCESSING_TIMEOUT");
+        Assert.Equal(reference, failed.GetProperty("transactionReference").GetString());
+        Assert.Equal(
+            ["Deposit Succeeded 2", "Deposit Failed PROCESSING_TIMEOUT 0"],
+            await Fixture.ReadTransactionsAsync(_payer));
+        Assert.Equal("50.00 1", await Fixture.ReadAccountAsync(_payer));
     }
 
     [Fact]
@@ -523,10 +601,14 @@ public sealed class PaymentFailureTests(PaymentFixture fixture)
     private static Func<string, Task> FailOn(string text) =>
         command => command.Contains(text) ? throw DatabaseFaults.LostConnection() : Task.CompletedTask;
 
-    private async Task WithLostCommitAnswersAsync(Func<PaymentApi, Task> test)
+    private async Task WithLostCommitAnswersAsync(Func<PaymentApi, Task> test, bool dropsAtCommit = false)
     {
         var connection = new NpgsqlConnectionStringBuilder(Db.AppConnection);
-        using var proxy = new FreezableProxy(connection.Host!, connection.Port) { LosesCommitAnswers = true };
+        using var proxy = new FreezableProxy(connection.Host!, connection.Port)
+        {
+            LosesCommitAnswers = !dropsAtCommit,
+            DropsAtCommit = dropsAtCommit,
+        };
         (connection.Host, connection.Port) = ("127.0.0.1", proxy.Port);
         await using var api = await PaymentApi.StartAsync(connection.ConnectionString);
         await test(api);

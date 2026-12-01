@@ -28,6 +28,9 @@ internal sealed class FreezableProxy : IDisposable
 
     public bool LosesCommitAnswers { get; init; }
 
+    /// <summary>COMMIT sunucuya iletilir, hemen ardından bağlantı kapanır; sunucu COMMIT'i sürdürür.</summary>
+    public bool DropsAtCommit { get; init; }
+
     public void Freeze() => _frozen = true;
 
     public void Dispose()
@@ -52,22 +55,27 @@ internal sealed class FreezableProxy : IDisposable
         using (var server = new TcpClient())
         {
             await server.ConnectAsync(_host, _port, ct);
-            var committing = false;
+            var (committing, dropping) = (false, false);
             await Task.WhenAny(
-                PumpAsync(client.GetStream(), server.GetStream(), Request, ct),
-                PumpAsync(server.GetStream(), client.GetStream(), _ => !committing, ct));
+                PumpAsync(client.GetStream(), server.GetStream(), Request, () => dropping, ct),
+                PumpAsync(server.GetStream(), client.GetStream(), _ => !committing, () => false, ct));
 
             bool Request(ReadOnlyMemory<byte> data)
             {
                 // Metnin sonuyla: transaction'lar READ COMMITTED ile başlar.
-                committing = LosesCommitAnswers && data.Span.IndexOf("COMMIT\0"u8) >= 0;
+                var isCommit = data.Span.IndexOf("COMMIT\0"u8) >= 0;
+                (committing, dropping) = (LosesCommitAnswers && isCommit, DropsAtCommit && isCommit);
                 return true;
             }
         }
     }
 
     private async Task PumpAsync(
-        NetworkStream from, NetworkStream to, Func<ReadOnlyMemory<byte>, bool> isForwarded, CancellationToken ct)
+        NetworkStream from,
+        NetworkStream to,
+        Func<ReadOnlyMemory<byte>, bool> isForwarded,
+        Func<bool> endsAfterWrite,
+        CancellationToken ct)
     {
         var buffer = new byte[8192];
         int read;
@@ -85,6 +93,10 @@ internal sealed class FreezableProxy : IDisposable
             }
 
             await to.WriteAsync(buffer.AsMemory(0, read), ct);
+            if (endsAfterWrite())
+            {
+                return;
+            }
         }
     }
 }

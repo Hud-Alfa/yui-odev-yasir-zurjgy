@@ -13,6 +13,7 @@ internal static class ApiProblem
 {
     public const string ContentType = "application/problem+json";
     public const string RemainingAttempts = "remainingAttempts";
+    public const string TransactionReference = "transactionReference";
 
     public static string GetTraceId(this HttpContext context) =>
         Activity.Current?.TraceId.ToHexString() ?? context.TraceIdentifier;
@@ -31,19 +32,31 @@ internal static class ApiProblem
             Fill(new ProblemDetails(), context, status, code: null), options: null, ContentType, context.RequestAborted);
     }
 
-    public static ObjectResult Result(HttpContext context, int status, string code) =>
-        ToResult(Fill(new ProblemDetails(), context, status, code));
+    public static ObjectResult Result(
+        HttpContext context, int status, string code, string? transactionReference = null)
+    {
+        var problem = Fill(new ProblemDetails(), context, status, code);
+        if (transactionReference is not null)
+        {
+            problem.Extensions[TransactionReference] = transactionReference;
+        }
 
-    public static ObjectResult Result(HttpContext context, string code) => Result(
+        return ToResult(problem);
+    }
+
+    public static ObjectResult Result(HttpContext context, string code, string? transactionReference = null) => Result(
         context,
         code switch
         {
             ErrorCodes.NotFound => StatusCodes.Status404NotFound,
-            ErrorCodes.ConcurrencyConflict or ErrorCodes.InvalidStateTransition => StatusCodes.Status409Conflict,
+            ErrorCodes.ConcurrencyConflict or ErrorCodes.InvalidStateTransition or ErrorCodes.TransactionInProgress =>
+                StatusCodes.Status409Conflict,
+            ErrorCodes.InternalError or ErrorCodes.IntegrityCheckFailed => StatusCodes.Status500InternalServerError,
             ErrorCodes.TemporarilyUnavailable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status422UnprocessableEntity,
         },
-        code);
+        code,
+        transactionReference);
 
     public static ObjectResult PinIncorrectResult(HttpContext context, int remainingAttempts)
     {

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using PaySync.Api.Payments;
 using Scalar.AspNetCore;
 
 namespace PaySync.Api.Common;
@@ -41,6 +42,12 @@ internal static class ApiDocs
                 ];
             }
 
+            // [Required] kullanılamaz: eksik anahtarın kendi hata kodu var.
+            foreach (var parameter in operation.Parameters?.OfType<OpenApiParameter>() ?? [])
+            {
+                parameter.Required |= parameter.Name == PaymentsController.IdempotencyKeyHeader;
+            }
+
             return Task.CompletedTask;
         });
         options.AddSchemaTransformer((schema, context, _) =>
@@ -66,6 +73,11 @@ internal static class ApiDocs
                         Type = JsonSchemaType.Integer,
                         Format = "int32",
                         Description = "Only with PIN_INCORRECT: how many attempts are left.",
+                    };
+                    properties[ApiProblem.TransactionReference] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Description = "Only for a recorded payment: its transaction number.",
                     };
                 }
             }

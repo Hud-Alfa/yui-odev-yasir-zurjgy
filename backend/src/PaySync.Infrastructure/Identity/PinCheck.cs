@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PaySync.Application.Auditing;
@@ -20,11 +19,16 @@ internal sealed partial class PinCheck(
 {
     // PIN'i transaction bitene kadar kilitli tutar; paralel tahminler sınırı aşamaz. Token almaz: bağlantıyı
     // kesen istemci sayılmış denemeyi geri alamaz. Context PIN'i henüz izlememeli.
-    // Doğru PIN sayacı sıfırlar; kaydetmek ve commit etmek çağıranın işi. Yanlış PIN burada commit edilir, çağıran
-    // onu kaybedemez; çağıran önce hiçbir şey değiştirmemiş olmalı. Bu commit başarısız olursa deneme yine de
-    // sayılmış olabilir, bu yüzden hiçbir şey yeniden denememeli. Hata kodu döner, PIN doğruysa null.
+    // Doğru PIN sayacı sıfırlar; kaydetmek ve commit etmek çağıranın işi. Yanlış PIN burada commitRejection ile
+    // commit edilir, çağıran onu kaybedemez; çağıran önce hiçbir şey değiştirmemiş olmalı. Bu commit başarısız olursa
+    // deneme yine de sayılmış olabilir, bu yüzden hiçbir şey yeniden denememeli. Hata kodu döner, PIN doğruysa null.
+    // authorizedAt verilirse o andan sonra kurulan PIN reddedilir; changed_at gibi veritabanı saatinden gelmeli.
     public async Task<(string? Error, int? RemainingAttempts)> CheckAsync(
-        IDbContextTransaction transaction, Guid userId, string pin, RequestOrigin origin)
+        Func<Task> commitRejection,
+        Guid userId,
+        string pin,
+        RequestOrigin origin,
+        DateTimeOffset? authorizedAt = null)
     {
         var credential = (await db.PinCredentials
             .FromSql($"SELECT * FROM pin_credentials WHERE user_id = {userId} FOR NO KEY UPDATE")
@@ -37,6 +41,11 @@ internal sealed partial class PinCheck(
         if (credential.LockedAt is not null)
         {
             return (ErrorCodes.PinLocked, null);
+        }
+
+        if (credential.ChangedAt >= authorizedAt)
+        {
+            return (ErrorCodes.AuthorizationExpired, null);
         }
 
         // CHECK kısıtı saklı PIN'in key ID'si olmasını garanti eder.
@@ -64,7 +73,7 @@ internal sealed partial class PinCheck(
         }
 
         await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await commitRejection();
         return remainingAttempts > 0
             ? (ErrorCodes.PinIncorrect, remainingAttempts)
             : (ErrorCodes.PinLocked, null);

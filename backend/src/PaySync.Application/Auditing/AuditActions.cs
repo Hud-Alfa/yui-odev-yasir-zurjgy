@@ -20,4 +20,5 @@ public static class AuditActions
     public const string TransactionLimitChanged = "TransactionLimitChanged";
     public const string AccountOpened = "AccountOpened";
     public const string AccountStatusChanged = "AccountStatusChanged";
+    public const string IntegrityCheckFailed = "IntegrityCheckFailed";
 }

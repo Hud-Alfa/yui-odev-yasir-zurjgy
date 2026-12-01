@@ -68,6 +68,16 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [InlineData("Limits__MaxOpenAccounts", "0")]
     [InlineData("Limits__MaxPinAttempts", "0")]
     [InlineData("Limits__MaxPage", "0")]
+    [InlineData("Payments__AuthorizationMinutes", "0")]
+    [InlineData("Payments__LockTimeoutMilliseconds", "0")]
+    [InlineData("Payments__CommandTimeoutSeconds", "0")]
+    [InlineData("Payments__DeadlockRetries", "6")]
+    [InlineData("Payments__RetryDelayMilliseconds", "0")]
+    [InlineData("Payments__ProcessingTimeoutSeconds", "0")]
+    // TX2'nin toplam süresine eşit.
+    [InlineData("Payments__RecoveryAfterSeconds", "20")]
+    [InlineData("Payments__RecoveryIntervalSeconds", "0")]
+    [InlineData("Payments__RecoveryBatchSize", "0")]
     public async Task Api_refuses_to_start_with_an_unsafe_setting(string name, string value)
     {
         var (exitCode, output) = await ApiProcess.RunToExitAsync(db.AppConnection, [], (name, value));
@@ -189,7 +199,8 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         var paths = document.GetProperty("paths");
         Assert.Equal(
             [
-                "/api/v1/accounts/{id} get", "/api/v1/accounts/{id}/status patch",
+                "/api/v1/accounts/{id} get", "/api/v1/accounts/{id}/deposits post",
+                "/api/v1/accounts/{id}/status patch",
                 "/api/v1/auth/email-verification post", "/api/v1/auth/email-verification/resend post",
                 "/api/v1/auth/login post", "/api/v1/auth/logout post",
                 "/api/v1/customers get", "/api/v1/customers post",
@@ -199,6 +210,8 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
                 "/api/v1/customers/{id}/reject post", "/api/v1/customers/{id}/suspend post",
                 "/api/v1/me get", "/api/v1/me/pin post", "/api/v1/me/pin/codes post",
                 "/api/v1/me/transaction-limit put",
+                "/api/v1/payment-authorizations/{id}/confirm post",
+                "/api/v1/transfers/authorizations post", "/api/v1/withdrawals/authorizations post",
             ],
             paths.EnumerateObject()
                 .SelectMany(p => p.Value.EnumerateObject().Select(method => $"{p.Name} {method.Name}"))
@@ -207,6 +220,14 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         var requirement = Assert.Single(
             paths.GetProperty("/api/v1/auth/logout").GetProperty("post").GetProperty("security").EnumerateArray());
         Assert.Equal(["Bearer"], requirement.EnumerateObject().Select(s => s.Name));
+        // Yalnızca yükleme anahtar ister ve anahtar zorunludur.
+        Assert.Equal(
+            ["/api/v1/accounts/{id}/deposits Idempotency-Key True"],
+            paths.EnumerateObject().SelectMany(path => path.Value.EnumerateObject()
+                .Where(method => method.Value.TryGetProperty("parameters", out _))
+                .SelectMany(method => method.Value.GetProperty("parameters").EnumerateArray())
+                .Where(p => p.GetProperty("in").GetString() == "header")
+                .Select(p => $"{path.Name} {p.GetProperty("name")} {p.GetProperty("required")}")));
         Assert.DoesNotContain("\"example", document.GetRawText());
 
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/scalar", Ct)).StatusCode);
@@ -458,6 +479,72 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "415 application/problem+json ProblemDetails VALIDATION_FAILED",
         "500 application/problem+json ProblemDetails INTERNAL_ERROR",
         "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post accounts/{id}/deposits", "Deposit money into your account",
+        "application/json DepositRequest, text/json DepositRequest, application/*+json DepositRequest", true,
+        "201 application/json TransactionResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED, IDEMPOTENCY_KEY_REQUIRED, "
+        + "IDEMPOTENCY_KEY_INVALID",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "409 application/problem+json ProblemDetails TRANSACTION_IN_PROGRESS",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails CUSTOMER_NOT_ACTIVE, ACCOUNT_PASSIVE, ACCOUNT_CLOSED, "
+        + "TRANSACTION_LIMIT_EXCEEDED, BALANCE_LIMIT_EXCEEDED, PROCESSING_TIMEOUT, IDEMPOTENCY_KEY_REUSED",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR, INTEGRITY_CHECK_FAILED",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post transfers/authorizations", "Prepare a transfer, which moves no money until it is confirmed",
+        "application/json TransferRequest, text/json TransferRequest, application/*+json TransferRequest", true,
+        "201 application/json AuthorizationResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails CUSTOMER_NOT_ACTIVE, ACCOUNT_PASSIVE, ACCOUNT_CLOSED, "
+        + "RECIPIENT_UNAVAILABLE",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post withdrawals/authorizations", "Prepare a withdrawal, which moves no money until it is confirmed",
+        "application/json WithdrawalRequest, text/json WithdrawalRequest, application/*+json WithdrawalRequest", true,
+        "201 application/json AuthorizationResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails CUSTOMER_NOT_ACTIVE, ACCOUNT_PASSIVE, ACCOUNT_CLOSED",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post payment-authorizations/{id}/confirm", "Confirm a prepared transfer or withdrawal with the PIN",
+        "application/json ConfirmRequest, text/json ConfirmRequest, application/*+json ConfirmRequest", true,
+        "201 application/json TransactionResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "409 application/problem+json ProblemDetails TRANSACTION_IN_PROGRESS",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails AUTHORIZATION_MISMATCH, AUTHORIZATION_EXPIRED, "
+        + "PIN_NOT_SET, PIN_LOCKED, PIN_INCORRECT, CUSTOMER_NOT_ACTIVE, ACCOUNT_PASSIVE, ACCOUNT_CLOSED, TRANSACTION_LIMIT_EXCEEDED, BALANCE_LIMIT_EXCEEDED, PROCESSING_TIMEOUT, INSUFFICIENT_FUNDS",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR, INTEGRITY_CHECK_FAILED",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
     public async Task Docs_describe_the_endpoints(
         string endpoint, string summary, string? request, bool needsToken, params string[] responses)
     {
@@ -469,6 +556,9 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         Assert.Equal(needsToken, operation.TryGetProperty("security", out _));
         Assert.Equal(
             [
+                .. parts[1].EndsWith("/deposits", StringComparison.Ordinal)
+                    ? ["header Idempotency-Key"]
+                    : Array.Empty<string>(),
                 .. parts[1].Contains("{id}") ? ["path id"] : Array.Empty<string>(),
                 .. parts.Length > 2 ? parts[2].Split(',').Select(p => $"query {p}") : [],
             ],
@@ -519,11 +609,34 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "AccountResponse", "accountNumber,balance,createdAt,currency,id,status",
         "accountNumber:string", "balance:string", "closedAt:null|string", "createdAt:string", "currency:string",
         "id:string", "status:AccountStatus")]
+    [InlineData(
+        "DepositRequest", "amount,currency", "amount:string", "currency:string", "description:null|string")]
+    [InlineData(
+        "WithdrawalRequest", "amount,currency,sourceAccountId",
+        "amount:string", "currency:string", "description:null|string", "sourceAccountId:null|string")]
+    [InlineData(
+        "TransferRequest", "amount,currency,destinationAccountNumber,sourceAccountId",
+        "amount:string", "currency:string", "description:null|string", "destinationAccountNumber:string",
+        "sourceAccountId:null|string")]
+    [InlineData("ConfirmRequest", "detailsHash,pin", "detailsHash:string", "pin:string")]
+    [InlineData(
+        "AuthorizationResponse", "amount,currency,detailsHash,expiresAt,id,sourceAccount,type",
+        "amount:string", "currency:string", "description:null|string", "destinationAccount:null|string",
+        "detailsHash:string", "expiresAt:string", "id:string", "recipientMaskedName:null|string",
+        "sourceAccount:string", "type:TransactionType")]
+    [InlineData(
+        "TransactionResponse", "amount,createdAt,currency,reference,status,type",
+        "amount:string", "completedAt:null|string", "createdAt:string", "currency:string",
+        "description:null|string", "destinationAccount:null|TransactionAccountResponse", "reference:string",
+        "sourceAccount:null|TransactionAccountResponse", "status:TransactionStatus", "type:TransactionType")]
+    [InlineData(
+        "TransactionAccountResponse", "accountNumber", "accountNumber:string", "maskedName:null|string")]
     [InlineData("PinCodeRequest", "password", "password:string")]
     [InlineData("SetPinRequest", "code,password,pin", "code:string", "password:string", "pin:string")]
     [InlineData(
         "ProblemDetails", "code,status,title,traceId,type",
-        "code:string", "remainingAttempts:integer", "status:integer", "title:string", "traceId:string", "type:string")]
+        "code:string", "remainingAttempts:integer", "status:integer", "title:string", "traceId:string",
+        "transactionReference:string", "type:string")]
     // Sunucunun kendi 400'ünde errors yok, bu yüzden alan isteğe bağlı.
     [InlineData(
         "ValidationProblemDetails", "code,status,title,traceId,type",

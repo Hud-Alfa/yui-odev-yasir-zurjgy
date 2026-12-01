@@ -22,7 +22,7 @@ internal sealed class LogCatcher : ILoggerProvider, ILogger
         TState state,
         Exception? exception,
         Func<TState, Exception?, string> formatter) =>
-        _entries.Enqueue($"{eventId.Name}: {formatter(state, exception)} {exception}");
+        _entries.Enqueue($"{logLevel} {eventId.Name}: {formatter(state, exception)} {exception}");
 
     public void Dispose()
     {

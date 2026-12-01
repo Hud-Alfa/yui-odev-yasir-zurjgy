@@ -9,10 +9,12 @@ using PaySync.Application.Accounts;
 using PaySync.Application.Auth;
 using PaySync.Application.Common;
 using PaySync.Application.Customers;
+using PaySync.Application.Payments;
 using PaySync.Infrastructure.Accounts;
 using PaySync.Infrastructure.Customers;
 using PaySync.Infrastructure.Email;
 using PaySync.Infrastructure.Identity;
+using PaySync.Infrastructure.Payments;
 using PaySync.Infrastructure.Persistence;
 
 namespace PaySync.Infrastructure;
@@ -62,6 +64,9 @@ public static class DependencyInjection
         services.AddScoped<IPinService, PinService>();
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddSingleton<PaymentProcessor>();
+        services.AddSingleton<TransactionRunner>();
         services.AddScoped<PasswordCheck>();
         services.AddScoped<PinCheck>();
         services.AddScoped<VerificationCodes>();
@@ -71,8 +76,11 @@ public static class DependencyInjection
         services.AddOptions<CodeKeys>().BindConfiguration("CodeKeys").ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PinKeys>().BindConfiguration("PinKeys").ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SmtpOptions>().BindConfiguration("Smtp").ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<PaymentOptions>().BindConfiguration("Payments").ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<CodeEmailSender>();
         services.AddHostedService(provider => provider.GetRequiredService<CodeEmailSender>());
+        services.AddSingleton<PaymentRecovery>();
+        services.AddHostedService(provider => provider.GetRequiredService<PaymentRecovery>());
 
         return services;
     }

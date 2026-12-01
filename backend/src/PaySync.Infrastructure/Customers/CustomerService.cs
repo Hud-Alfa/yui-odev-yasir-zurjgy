@@ -176,7 +176,8 @@ internal sealed class CustomerService(
 
         // Kilit sırası: PIN, müşteri.
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var (error, remainingAttempts) = await pins.CheckAsync(transaction, userId, pin, origin);
+        var (error, remainingAttempts) = await pins.CheckAsync(
+            () => transaction.CommitAsync(), userId, pin, origin);
         if (error is not null)
         {
             return new TransactionLimitResult(null, error, remainingAttempts);

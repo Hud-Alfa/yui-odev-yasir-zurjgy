@@ -102,7 +102,10 @@ public class HealthTests
         using var api = await StartAsync(connection.ConnectionString);
         using var http = Client(api);
         // Leaves an open connection in the pool, so the next check hangs in its query.
-        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/health/ready", Ct)).StatusCode);
+        var checks = await WaitUntilReadyAsync(http);
+        // Earlier failures must not pass for the one below.
+        await api.WaitForLogAsync("Request finished", checks);
+        var earlierLog = api.Output.Length;
 
         proxy.Freeze();
         var elapsed = Stopwatch.StartNew();
@@ -110,8 +113,8 @@ public class HealthTests
 
         // Npgsql alone needs 6 s here: its query timeout plus two attempts to send a cancel request.
         Assert.InRange(elapsed.Elapsed, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
-        await api.WaitForLogAsync("with status Unhealthy");
-        Assert.Contains($"Database is not reachable ({nameof(TimeoutException)}", api.Output);
+        await api.WaitForLogAsync("with status Unhealthy", checks);
+        Assert.Contains($"Database is not reachable ({nameof(TimeoutException)}", api.Output[earlierLog..]);
     }
 
     [Fact]
@@ -168,6 +171,24 @@ public class HealthTests
 
     private static HttpClient Client(ApiProcess api) =>
         new() { BaseAddress = api.BaseAddress, Timeout = TimeSpan.FromSeconds(20) };
+
+    /// <summary>Returns how many checks it took. The first connection can be slow on a busy machine.</summary>
+    private static async Task<int> WaitUntilReadyAsync(HttpClient http)
+    {
+        var waited = Stopwatch.StartNew();
+        for (var checks = 1; ; checks++)
+        {
+            using var response = await http.GetAsync("/health/ready", Ct);
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                return checks;
+            }
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(15), "The Api did not become ready.");
+            await Task.Delay(50, Ct);
+        }
+    }
 
     private static async Task AssertNotReadyAsync(HttpClient http)
     {

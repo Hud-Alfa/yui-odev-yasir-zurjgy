@@ -18,7 +18,7 @@ internal sealed class RateLimitSettings
 
 internal static partial class RateLimits
 {
-    /// <summary>For anonymous endpoints: login, and registration once it exists.</summary>
+    /// <summary>For anonymous endpoints: login, registration and the email code. They share one limit.</summary>
     public const string PerIp = "per-ip";
 
     /// <summary>For the money and PIN endpoints. They must require authentication.</summary>

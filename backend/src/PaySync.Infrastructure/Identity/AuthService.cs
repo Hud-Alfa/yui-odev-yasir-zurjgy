@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using PaySync.Application.Auditing;
 using PaySync.Application.Auth;
+using PaySync.Domain.Common;
 using PaySync.Domain.Customers;
 using PaySync.Domain.Users;
 using PaySync.Infrastructure.Auditing;
@@ -13,69 +14,25 @@ internal sealed class AuthService(
     PaySyncDbContext db,
     UserManager<User> users,
     IPasswordHasher<User> hasher,
+    PasswordCheck passwords,
     TimeProvider time) : IAuthService
 {
-    public async Task<NewSession?> LoginAsync(
-        string email, string password, TimeSpan lifetime, RequestOrigin origin, CancellationToken ct)
+    public async Task<LoginResult> LoginAsync(
+        string email, string password, TimeSpan lifetime, RequestOrigin origin)
     {
-        // Only admins can sign in so far. Customers need the email and approval checks first.
         var normalizedEmail = users.NormalizeEmail(email);
-        var candidate = await db.Users.AsNoTracking()
-            .SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail && u.Role == UserRole.Admin, ct);
-
+        var candidate = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail);
         if (candidate is null)
         {
             // Costs about as much as checking a real password, so the time says less about the email.
             hasher.HashPassword(null!, password);
             db.AuditLogs.Add(AuditLog.Create(AuditActions.LoginFailed, time.GetDatabaseNow(), origin));
-            await db.SaveChangesAsync(ct);
-            return null;
+            await db.SaveChangesAsync();
+            return new LoginResult(null, ErrorCodes.InvalidCredentials);
         }
 
-        // Checked before the lock, because it is slow.
-        var verified = hasher.VerifyHashedPassword(candidate, candidate.PasswordHash!, password)
-            != PasswordVerificationResult.Failed;
-
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var user = (await db.Users
-            .FromSql($"SELECT * FROM users WHERE id = {candidate.Id} FOR NO KEY UPDATE")
-            .ToListAsync(ct)).Single();
-        var now = time.GetDatabaseNow();
-        NewSession? session = null;
-
-        if (await users.IsLockedOutAsync(user))
-        {
-            db.AuditLogs.Add(AuditLog.Create(
-                AuditActions.LoginFailed, now, origin, entity: (nameof(User), user.Id), details: new { result = "LOCKED_OUT" }));
-        }
-        // The password may have changed while this request waited for the lock.
-        else if (!verified || user.PasswordHash != candidate.PasswordHash || user.SecurityStamp != candidate.SecurityStamp)
-        {
-            db.AuditLogs.Add(AuditLog.Create(AuditActions.LoginFailed, now, origin, entity: (nameof(User), user.Id)));
-            EnsureSucceeded(await users.AccessFailedAsync(user));
-            if (await users.IsLockedOutAsync(user))
-            {
-                db.AuditLogs.Add(AuditLog.Create(AuditActions.UserLockedOut, now, origin, entity: (nameof(User), user.Id)));
-            }
-        }
-        else
-        {
-            EnsureSucceeded(await users.ResetAccessFailedCountAsync(user));
-            session = new NewSession(Guid.CreateVersion7(), user.Id, (now + lifetime).TruncateToSeconds());
-            db.Sessions.Add(new Session
-            {
-                Id = session.SessionId,
-                UserId = user.Id,
-                CreatedAt = now,
-                ExpiresAt = session.ExpiresAt,
-            });
-            db.AuditLogs.Add(AuditLog.Create(
-                AuditActions.LoginSucceeded, now, origin, user.Id, (nameof(Session), session.SessionId)));
-        }
-
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-        return session;
+        var matches = passwords.Matches(candidate, password);
+        return await passwords.RunAsync(ct => LoginAsync(candidate, matches, lifetime, origin, ct));
     }
 
     public async Task LogoutAsync(Guid sessionId, Guid userId, RequestOrigin origin, CancellationToken ct)
@@ -117,13 +74,90 @@ internal sealed class AuthService(
             .SingleOrDefaultAsync(ct);
     }
 
-    // A failed update must not be taken for a counted attempt.
-    private static void EnsureSucceeded(IdentityResult result)
+    public async Task<UserProfile> GetProfileAsync(Guid userId, CancellationToken ct)
     {
-        if (!result.Succeeded)
+        var row = await (
+            from user in db.Users
+            join customer in db.Customers on user.CustomerId equals customer.Id into customers
+            from customer in customers.DefaultIfEmpty()
+            join pin in db.PinCredentials on user.Id equals pin.UserId into pins
+            from pin in pins.DefaultIfEmpty()
+            where user.Id == userId
+            select new
+            {
+                user.Email,
+                user.Role,
+                user.CustomerId,
+                Status = (CustomerStatus?)customer.Status,
+                HasPin = pin.PinHash != null,
+                IsPinLocked = pin.LockedAt != null,
+            }).SingleAsync(ct);
+        PinStatus? pinStatus = row switch
         {
-            throw new InvalidOperationException(
-                $"Identity rejected the update: {string.Join(", ", result.Errors.Select(e => e.Code))}.");
+            { Role: UserRole.Admin } => null,
+            { IsPinLocked: true } => PinStatus.Locked,
+            { HasPin: true } => PinStatus.Set,
+            _ => PinStatus.NotSet,
+        };
+        return new UserProfile(userId, row.Email!, row.Role, row.CustomerId, row.Status, pinStatus);
+    }
+
+    private async Task<LoginResult> LoginAsync(
+        User candidate, bool matches, TimeSpan lifetime, RequestOrigin origin, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var (result, user) = await passwords.CountAsync(
+            candidate, matches, AuditActions.LoginFailed, origin, actorUserId: null, ct);
+        var now = time.GetDatabaseNow();
+        NewSession? session = null;
+        string? error;
+
+        if (result != PasswordCheck.Result.Accepted)
+        {
+            error = ErrorCodes.InvalidCredentials;
         }
+        else if ((error = await FindCustomerErrorAsync(user, ct)) is not null)
+        {
+            db.AuditLogs.Add(AuditLog.Create(
+                AuditActions.LoginFailed, now, origin, entity: (nameof(User), user.Id), details: new { result = error }));
+        }
+        else
+        {
+            session = new NewSession(Guid.CreateVersion7(), user.Id, (now + lifetime).TruncateToSeconds());
+            db.Sessions.Add(new Session
+            {
+                Id = session.SessionId,
+                UserId = user.Id,
+                CreatedAt = now,
+                ExpiresAt = session.ExpiresAt,
+            });
+            db.AuditLogs.Add(AuditLog.Create(
+                AuditActions.LoginSucceeded, now, origin, user.Id, (nameof(Session), session.SessionId)));
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(CancellationToken.None);
+        return new LoginResult(session, error);
+    }
+
+    // For use after the right password only: it reveals the state of the customer.
+    private async Task<string?> FindCustomerErrorAsync(User user, CancellationToken ct)
+    {
+        if (user.Role == UserRole.Admin)
+        {
+            return null;
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            return ErrorCodes.EmailNotVerified;
+        }
+
+        return await db.Customers.Where(c => c.Id == user.CustomerId).Select(c => c.Status).SingleAsync(ct) switch
+        {
+            CustomerStatus.Active or CustomerStatus.Suspended => null,
+            CustomerStatus.PendingApproval => ErrorCodes.CustomerPendingApproval,
+            _ => ErrorCodes.CustomerRejected,
+        };
     }
 }

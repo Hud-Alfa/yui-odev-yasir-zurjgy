@@ -17,6 +17,10 @@ public sealed class PaySyncDbContext(DbContextOptions<PaySyncDbContext> options)
 
     public DbSet<Session> Sessions => Set<Session>();
 
+    public DbSet<VerificationCode> VerificationCodes => Set<VerificationCode>();
+
+    public DbSet<PinCredential> PinCredentials => Set<PinCredential>();
+
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

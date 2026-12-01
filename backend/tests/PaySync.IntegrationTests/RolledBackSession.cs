@@ -61,6 +61,21 @@ internal sealed class RolledBackSession : IAsyncDisposable
         return error;
     }
 
+    /// <summary>Waits until one other session waits for a lock of this one.</summary>
+    public async Task WaitForBlockedAsync()
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (await QueryAsync(
+            """
+            SELECT count(*) FROM pg_locks l
+            WHERE NOT l.granted AND pg_backend_pid() = ANY (pg_blocking_pids(l.pid))
+            """) is not ["1"])
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The request did not wait for the lock.");
+            await Task.Delay(50, Ct);
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _transaction.DisposeAsync();

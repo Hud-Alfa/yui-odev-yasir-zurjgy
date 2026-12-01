@@ -23,6 +23,8 @@ services:
       # No build server may outlive the command that started it.
       MSBUILDDISABLENODEREUSE: "1"
       UseSharedCompilation: "false"
+      # No value: taken from the environment as it is. Set by test.ps1.
+      PAYSYNC_TEST_FILTER:
       PAYSYNC_TEST_ADMIN_CONNECTION: Host=db;Database=postgres;Username=postgres;Password=test-only-admin
       PAYSYNC_TEST_MIGRATOR_CONNECTION: Host=db;Username=paysync_migrator;Password=test-only-migrator
       PAYSYNC_TEST_APP_CONNECTION: Host=db;Username=paysync_app;Password=test-only-app

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using PaySync.Application.Auth;
+using PaySync.Infrastructure.Email;
 using PaySync.Infrastructure.Identity;
 using PaySync.Infrastructure.Persistence;
 
@@ -28,8 +29,8 @@ public static class DependencyInjection
             options.UseNpgsql(connection.ConnectionString);
             // These events log the whole exception, and its message can quote data. The Api logs
             // every failed request without the message.
-            options.ConfigureWarnings(warnings =>
-                warnings.Ignore(CoreEventId.QueryIterationFailed, CoreEventId.SaveChangesFailed));
+            options.ConfigureWarnings(warnings => warnings.Ignore(
+                CoreEventId.QueryIterationFailed, CoreEventId.SaveChangesFailed, RelationalEventId.ExecuteUpdateFailed));
         });
 
         services.AddIdentityCore<User>(options =>
@@ -53,6 +54,17 @@ public static class DependencyInjection
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdminSetup, AdminSetup>();
+        services.AddScoped<IRegistrationService, RegistrationService>();
+        services.AddScoped<IPinService, PinService>();
+        services.AddScoped<PasswordCheck>();
+        services.AddScoped<VerificationCodes>();
+        services.AddScoped<PinHasher>();
+
+        services.AddOptions<CodeKeys>().BindConfiguration("CodeKeys").ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<PinKeys>().BindConfiguration("PinKeys").ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SmtpOptions>().BindConfiguration("Smtp").ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<CodeEmailSender>();
+        services.AddHostedService(provider => provider.GetRequiredService<CodeEmailSender>());
 
         return services;
     }

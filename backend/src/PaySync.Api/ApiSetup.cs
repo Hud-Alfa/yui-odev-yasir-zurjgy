@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using PaySync.Api.Auth;
@@ -37,10 +38,17 @@ public static class ApiSetup
         builder.Services.AddExceptionHandler<ApiExceptionHandler>();
         // UseExceptionHandler needs it as a fallback; ApiProblem writes the responses.
         builder.Services.AddProblemDetails();
+        var enums = new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false);
+        // The OpenAPI document is built with these options, the responses with those below.
+        builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(enums));
         builder.Services
             .AddControllers(options =>
                 options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider()))
-            .AddJsonOptions(options => options.AllowInputFormatterExceptionMessages = false)
+            .AddJsonOptions(options =>
+            {
+                options.AllowInputFormatterExceptionMessages = false;
+                options.JsonSerializerOptions.Converters.Add(enums);
+            })
             .ConfigureApiBehaviorOptions(options =>
             {
                 options.SuppressMapClientErrors = true;

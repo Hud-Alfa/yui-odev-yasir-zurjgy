@@ -120,12 +120,21 @@ internal sealed class ApiProcess : IDisposable
             return null;
         }
 
-        using var json = JsonDocument.Parse(line);
-        return json.RootElement.GetProperty("Category").GetString() == "Microsoft.Hosting.Lifetime"
-            && json.RootElement.TryGetProperty("State", out var state)
-            && state.TryGetProperty(name, out var value)
-                ? value.GetString()
-                : null;
+        try
+        {
+            using var json = JsonDocument.Parse(line);
+            return json.RootElement.GetProperty("Category").GetString() == "Microsoft.Hosting.Lifetime"
+                && json.RootElement.TryGetProperty("State", out var state)
+                && state.TryGetProperty(name, out var value)
+                    ? value.GetString()
+                    : null;
+        }
+        // A killed Api can leave its last line unfinished. This runs in an event handler, where
+        // an exception would end the whole test run.
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static ProcessStartInfo CreateStartInfo(
@@ -153,6 +162,11 @@ internal sealed class ApiProcess : IDisposable
         }
 
         info.Environment["Jwt__SigningKey"] = TestJwt.Key;
+        info.Environment["CodeKeys__Keys__k1"] = TestKeys.Code;
+        info.Environment["PinKeys__Keys__k1"] = TestKeys.Pin;
+        // Nothing listens on port 1. Tests that need the emails set the port of an SmtpCatcher.
+        info.Environment["Smtp__Host"] = "127.0.0.1";
+        info.Environment["Smtp__Port"] = "1";
         foreach (var (name, value) in settings)
         {
             info.Environment[name] = value;

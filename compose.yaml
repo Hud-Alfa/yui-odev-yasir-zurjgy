@@ -1,5 +1,30 @@
-# Local development. Copy .env.example to .env and fill it in first.
+# Local development. Run ./new-dev-env.ps1 first, or copy .env.example to .env and fill it in.
+# Everything is published on 127.0.0.1 only.
 name: paysync
+
+# Builds the sources in a temporary folder inside the container. See container.sh.
+x-sdk: &sdk
+  image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
+  user: "1654:1654"
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 1280m
+  volumes:
+    - ./backend:/src:ro
+
+x-sdk-environment: &sdk-environment
+  HOME: /home/app
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  # No build server may outlive the build.
+  MSBUILDDISABLENODEREUSE: "1"
+  UseSharedCompilation: "false"
+
+x-app-database: &app-database
+  ConnectionStrings__PaySync: Host=db;Database=paysync;Username=paysync_app
+  # Npgsql reads PGPASSWORD, so the password needs no connection string escaping.
+  PGPASSWORD: ${PAYSYNC_APP_PASSWORD:?set it in .env}
 
 services:
   db:
@@ -26,28 +51,88 @@ services:
       timeout: 3s
       retries: 12
 
+  # Runs no migrations, so run the migrate job first. Restart it to build changed sources.
+  api:
+    <<: *sdk
+    command: ["bash", "/src/scripts/container.sh", "serve"]
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      <<: [*sdk-environment, *app-database]
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      Jwt__SigningKey: ${PAYSYNC_JWT_KEY:?set it in .env}
+      CodeKeys__Keys__k1: ${PAYSYNC_CODE_KEY:?set it in .env}
+      PinKeys__Keys__k1: ${PAYSYNC_PIN_KEY:?set it in .env}
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+    networks: [default, mail]
+    ports:
+      - "127.0.0.1:${PAYSYNC_API_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      # The database check itself can take 3 seconds.
+      timeout: 10s
+      retries: 3
+      # Covers the build.
+      start_period: 5m
+      start_interval: 5s
+
+  # Catches every email and delivers none: relaying and forwarding stay off without their settings.
+  mailpit:
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    # Holds the mailbox, which is lost when the container stops.
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 128m
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_SMTP_DISABLE_RDNS: "true"
+      MP_BLOCK_REMOTE_CSS_AND_FONTS: "true"
+      # Keeps other sites from reading the emails through DNS rebinding.
+      MP_ALLOWED_HOSTS: localhost
+    # Away from the database. The SMTP port is not published.
+    networks: [mail]
+    ports:
+      - "127.0.0.1:${PAYSYNC_MAILPIT_PORT:-8025}:8025"
+
   # One-off job: docker compose run --rm migrate
   migrate:
-    image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
+    <<: *sdk
     profiles: [tools]
     command: ["bash", "/src/scripts/container.sh", "migrate"]
     depends_on:
       db:
         condition: service_healthy
-    user: "1654:1654"
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    mem_limit: 1280m
     environment:
-      HOME: /home/app
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
+      <<: *sdk-environment
       PAYSYNC_MIGRATOR_CONNECTION: Host=db;Database=paysync;Username=paysync_migrator
-      # Npgsql reads PGPASSWORD, so the password needs no connection string escaping.
       PGPASSWORD: ${PAYSYNC_MIGRATOR_PASSWORD:?set it in .env}
-    volumes:
-      - ./backend:/src:ro
+
+  # One-off job, started by ./create-admin.ps1.
+  create-admin:
+    <<: *sdk
+    profiles: [tools]
+    command: ["bash", "/src/scripts/container.sh", "create-admin"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: [*sdk-environment, *app-database]
+      # No value: taken from the environment as it is. The password is read from stdin, because
+      # Docker stores the environment of a container on disk.
+      PAYSYNC_ADMIN_EMAIL:
+
+networks:
+  mail:
 
 volumes:
   db-data:

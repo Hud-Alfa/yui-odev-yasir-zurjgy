@@ -7,8 +7,8 @@ using PaySync.Domain.Customers;
 
 namespace PaySync.IntegrationTests;
 
-// Runs against the real Api process, connected as paysync_app. Logout is the only protected
-// endpoint so far, and it accepts every role, so it also shows which sessions are let in.
+// Runs against the real Api process, connected as paysync_app. Logout accepts every role, so
+// it also shows which sessions are let in.
 public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTests.Fixture>
 {
     private readonly AuthDatabase _db = fixture.Database;
@@ -86,13 +86,13 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
     public async Task Failed_logins_look_the_same_and_are_audited_without_the_email()
     {
         var admin = await _db.AddAdminAsync();
-        // Customer login does not exist yet, so even the right password must not open a session.
-        var customer = await _db.AddCustomerAsync(CustomerStatus.Active);
+        // Without the right password, the state of the customer makes no difference.
+        var customer = await _db.AddCustomerAsync(CustomerStatus.Rejected, emailConfirmed: false);
         (string Email, string Password, string? EntityId)[] attempts =
         [
             ("nobody@example.test", AuthDatabase.Password, null),
             (admin.Email!, "wrong password", admin.Id.ToString()),
-            (customer.Email!, AuthDatabase.Password, null),
+            (customer.Email!, "wrong password", customer.Id.ToString()),
         ];
 
         foreach (var (email, password, entityId) in attempts)
@@ -123,6 +123,8 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
     [InlineData("{}", "email,password")]
     [InlineData("""{"email":"a@example.test","password":""}""", "password")]
     [InlineData("""{"email":"a\u0000@example.test","password":"x"}""", "email")]
+    // .NET cannot normalize this character.
+    [InlineData("""{"email":"a\ufffe@example.test","password":"x"}""", "email")]
     [InlineData("""{"email":"\ud800","password":"x"}""", "$.email,request")]
     [InlineData("""{"email":1,"password":"x"}""", "$.email,request")]
     [InlineData("not json", "$,request")]
@@ -366,13 +368,62 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
         {
             await blocker.ExecuteAsync($"UPDATE users SET {change} WHERE id = '{admin.Id}'");
             login = _http.LoginAsync(admin.Email!, AuthDatabase.Password);
-            await WaitForBlockedLoginAsync(blocker);
+            await blocker.WaitForBlockedAsync();
             Assert.False(login.IsCompleted);
             await blocker.ExecuteAsync("COMMIT");
         }
 
         await (await login).AssertProblemAsync(HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
         Assert.Equal(["0"], await _db.QueryAsync($"SELECT count(*) FROM sessions WHERE user_id = '{admin.Id}'"));
+    }
+
+    [Fact]
+    public async Task Wrong_password_is_counted_although_the_client_disconnects()
+    {
+        var admin = await _db.AddAdminAsync();
+        using var disconnect = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await using (var blocker = await _db.OpenAsync())
+        {
+            await blocker.ExecuteAsync($"UPDATE users SET lockout_enabled = true WHERE id = '{admin.Id}'");
+            var login = _http.PostAsJsonAsync(
+                "/api/v1/auth/login", new { email = admin.Email, password = "wrong password" }, disconnect.Token);
+            await blocker.WaitForBlockedAsync();
+            // Closes the socket. The wait gives the Api time to notice and to cancel its work.
+            await disconnect.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => login);
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+            await blocker.ExecuteAsync("COMMIT");
+        }
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (await _db.QueryAsync($"SELECT access_failed_count FROM users WHERE id = '{admin.Id}'") is not ["1"])
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The wrong password was not counted.");
+            await Task.Delay(50, Ct);
+        }
+
+        Assert.Equal(["LoginFailed"], await _db.QueryAsync(
+            $"SELECT action FROM audit_logs WHERE entity_id = '{admin.Id}'"));
+    }
+
+    [Fact]
+    public async Task Failed_logout_does_not_log_the_message_of_the_database()
+    {
+        var token = await _db.AddTokenAsync(await _db.AddAdminAsync());
+        await _db.ExecuteAsync("REVOKE UPDATE (revoked_at, revocation_reason) ON sessions FROM paysync_app");
+        try
+        {
+            await (await _http.LogoutAsync(token))
+                .AssertProblemAsync(HttpStatusCode.InternalServerError, "INTERNAL_ERROR");
+        }
+        finally
+        {
+            await _db.ExecuteAsync("GRANT UPDATE (revoked_at, revocation_reason) ON sessions TO paysync_app");
+        }
+
+        // Logged after everything else about the request.
+        await fixture.Api.WaitForLogAsync("/api/v1/auth/logout - 500");
+        Assert.DoesNotContain("permission denied", fixture.Api.Output);
     }
 
     [Fact]
@@ -421,20 +472,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
 
     private static void AssertNoStore(HttpResponseMessage response) =>
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-
-    private static async Task WaitForBlockedLoginAsync(RolledBackSession blocker)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (await blocker.QueryAsync(
-            """
-            SELECT count(*) FROM pg_locks l
-            WHERE NOT l.granted AND pg_backend_pid() = ANY (pg_blocking_pids(l.pid))
-            """) is not ["1"])
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The login did not wait for the lock.");
-            await Task.Delay(50, Ct);
-        }
-    }
 
     public sealed class Fixture : IAsyncLifetime
     {

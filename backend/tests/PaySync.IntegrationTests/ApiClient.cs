@@ -21,13 +21,33 @@ internal static class ApiClient
     public static Task<HttpResponseMessage> LoginAsync(this HttpClient http, string email, string password) =>
         http.PostAsJsonAsync("/api/v1/auth/login", new { email, password }, Ct);
 
+    public static Task<HttpResponseMessage> RegisterAsync(
+        this HttpClient http, string email, string password = AuthDatabase.Password) =>
+        http.PostAsJsonAsync(
+            "/api/v1/customers", new { email, password, firstName = "Ada", lastName = "Yilmaz" }, Ct);
+
+    public static Task<HttpResponseMessage> VerifyEmailAsync(this HttpClient http, string email, string code) =>
+        http.PostAsJsonAsync("/api/v1/auth/email-verification", new { email, code }, Ct);
+
+    public static Task<HttpResponseMessage> ResendEmailCodeAsync(this HttpClient http, string email) =>
+        http.PostAsJsonAsync("/api/v1/auth/email-verification/resend", new { email }, Ct);
+
+    public static Task<HttpResponseMessage> RequestPinCodeAsync(
+        this HttpClient http, string token, string password = AuthDatabase.Password) =>
+        http.SendAsync(HttpMethod.Post, "/api/v1/me/pin/codes", token, new { password });
+
+    public static Task<HttpResponseMessage> SetPinAsync(
+        this HttpClient http, string token, string code, string pin, string password = AuthDatabase.Password) =>
+        http.SendAsync(HttpMethod.Post, "/api/v1/me/pin", token, new { password, code, pin });
+
     public static Task<HttpResponseMessage> LogoutAsync(this HttpClient http, string? token) =>
         http.SendAsync(HttpMethod.Post, "/api/v1/auth/logout", token);
 
     public static async Task<HttpResponseMessage> SendAsync(
-        this HttpClient http, HttpMethod method, string path, string? token)
+        this HttpClient http, HttpMethod method, string path, string? token, object? body = null)
     {
         using var request = new HttpRequestMessage(method, path);
+        request.Content = body is null ? null : JsonContent.Create(body);
         request.Headers.Authorization = token is null ? null : new AuthenticationHeaderValue("Bearer", token);
         return await http.SendAsync(request, Ct);
     }

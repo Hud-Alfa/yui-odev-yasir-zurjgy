@@ -55,9 +55,9 @@ public sealed class AuthDatabase : IAsyncLifetime
 
     internal Task<RolledBackSession> OpenAsync() => RolledBackSession.OpenAsync(Database.MigratorConnection);
 
-    internal Task<User> AddAdminAsync() => AddUserAsync(UserRole.Admin, customerId: null);
+    internal Task<User> AddAdminAsync() => AddUserAsync(UserRole.Admin, customerId: null, emailConfirmed: true);
 
-    internal async Task<User> AddCustomerAsync(CustomerStatus status)
+    internal async Task<User> AddCustomerAsync(CustomerStatus status, bool emailConfirmed = true)
     {
         var now = DateTimeOffset.UtcNow;
         var customer = new Customer
@@ -76,7 +76,9 @@ public sealed class AuthDatabase : IAsyncLifetime
             await context.SaveChangesAsync(Ct);
         }
 
-        return await AddUserAsync(UserRole.Customer, customer.Id);
+        var user = await AddUserAsync(UserRole.Customer, customer.Id, emailConfirmed);
+        await ExecuteAsync($"INSERT INTO pin_credentials (user_id) VALUES ('{user.Id}')");
+        return user;
     }
 
     internal async Task<Guid> AddSessionAsync(User user, TimeSpan? expiresIn = null)
@@ -99,7 +101,7 @@ public sealed class AuthDatabase : IAsyncLifetime
     internal async Task<string> AddTokenAsync(User user) =>
         TestJwt.Create(TestJwt.Claims(user.Id, await AddSessionAsync(user)));
 
-    private async Task<User> AddUserAsync(UserRole role, Guid? customerId)
+    private async Task<User> AddUserAsync(UserRole role, Guid? customerId, bool emailConfirmed)
     {
         var id = Guid.CreateVersion7();
         var email = $"{id:N}@example.test";
@@ -113,6 +115,7 @@ public sealed class AuthDatabase : IAsyncLifetime
             NormalizedUserName = email.ToUpperInvariant(),
             Email = email,
             NormalizedEmail = email.ToUpperInvariant(),
+            EmailConfirmed = emailConfirmed,
             PasswordHash = hasher.HashPassword(null!, Password),
             SecurityStamp = Guid.NewGuid().ToString(),
             LockoutEnabled = true,

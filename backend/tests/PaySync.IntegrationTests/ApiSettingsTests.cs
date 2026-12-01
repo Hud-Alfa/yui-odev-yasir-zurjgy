@@ -29,6 +29,25 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     }
 
     [Theory]
+    [InlineData("CodeKeys", null)]
+    [InlineData("PinKeys", null)]
+    // 31 bytes.
+    [InlineData("CodeKeys", "c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMw==")]
+    [InlineData("PinKeys", "c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMw==")]
+    public async Task Api_refuses_to_start_without_a_strong_code_or_pin_key(string section, string? key)
+    {
+        var (exitCode, output) = await ApiProcess.RunToExitAsync(db.AppConnection, [], ($"{section}__Keys__k1", key));
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains($"{section}:Keys must have an entry for ActiveId", output);
+        Assert.DoesNotContain("Now listening", output);
+        if (key is not null)
+        {
+            Assert.DoesNotContain(key, output);
+        }
+    }
+
+    [Theory]
     [InlineData("Cors__AllowedOrigins__0", "*")]
     [InlineData("Cors__AllowedOrigins__0", "https://*.example.test")]
     [InlineData("Cors__AllowedOrigins__0", "https://app.example.test/")]
@@ -37,6 +56,10 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [InlineData("RateLimits__PerUserPerMinute", "0")]
     [InlineData("Jwt__LifetimeMinutes", "0")]
     [InlineData("Jwt__LifetimeMinutes", "121")]
+    [InlineData("CodeKeys__ActiveId", "k2")]
+    [InlineData("PinKeys__ActiveId", "k2")]
+    [InlineData("Smtp__Host", "")]
+    [InlineData("Smtp__From", "no-reply@example.test, other@example.test")]
     [InlineData("Jwt__Issuer", "")]
     [InlineData("Jwt__Audience", "")]
     public async Task Api_refuses_to_start_with_an_unsafe_setting(string name, string value)
@@ -162,7 +185,11 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         Assert.False(document.TryGetProperty("security", out _));
         var paths = document.GetProperty("paths");
         Assert.Equal(
-            ["/api/v1/auth/login", "/api/v1/auth/logout"], paths.EnumerateObject().Select(p => p.Name));
+            [
+                "/api/v1/auth/email-verification", "/api/v1/auth/email-verification/resend", "/api/v1/auth/login",
+                "/api/v1/auth/logout", "/api/v1/customers", "/api/v1/me", "/api/v1/me/pin", "/api/v1/me/pin/codes",
+            ],
+            paths.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         Assert.False(paths.GetProperty("/api/v1/auth/login").GetProperty("post").TryGetProperty("security", out _));
         var requirement = Assert.Single(
             paths.GetProperty("/api/v1/auth/logout").GetProperty("post").GetProperty("security").EnumerateArray());
@@ -192,11 +219,12 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
 
     [Theory]
     [InlineData(
-        "login", "Sign in with an email and password",
+        "post auth/login", "Sign in with an email and password",
         "application/json LoginRequest, text/json LoginRequest, application/*+json LoginRequest", false,
         "200 application/json LoginResponse",
         "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
         "401 application/problem+json ProblemDetails INVALID_CREDENTIALS",
+        "403 application/problem+json ProblemDetails EMAIL_NOT_VERIFIED, CUSTOMER_PENDING_APPROVAL, CUSTOMER_REJECTED",
         "408 application/problem+json ProblemDetails VALIDATION_FAILED",
         "413 application/problem+json ProblemDetails VALIDATION_FAILED",
         "415 application/problem+json ProblemDetails VALIDATION_FAILED",
@@ -204,24 +232,93 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "500 application/problem+json ProblemDetails INTERNAL_ERROR",
         "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
     [InlineData(
-        "logout", "End the current session", null, true,
+        "post auth/logout", "End the current session", null, true,
         "204",
         "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
         "401 application/problem+json ProblemDetails UNAUTHENTICATED",
         "500 application/problem+json ProblemDetails INTERNAL_ERROR",
         "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
-    public async Task Docs_describe_the_auth_endpoints(
+    [InlineData(
+        "post auth/email-verification", "Verify an email address with the code that was sent to it",
+        "application/json VerifyEmailRequest, text/json VerifyEmailRequest, application/*+json VerifyEmailRequest", false,
+        "204",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails VERIFICATION_CODE_INVALID",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post auth/email-verification/resend", "Ask for a new email verification code",
+        "application/json ResendEmailCodeRequest, text/json ResendEmailCodeRequest, application/*+json ResendEmailCodeRequest", false,
+        "202",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post customers", "Register a customer, who then verifies the email and waits for approval",
+        "application/json RegisterRequest, text/json RegisterRequest, application/*+json RegisterRequest", false,
+        "201 application/json RegisterResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "409 application/problem+json ProblemDetails EMAIL_ALREADY_REGISTERED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get me", "Get the signed-in user", null, true,
+        "200 application/json MeResponse",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post me/pin/codes", "Ask for the emailed code that is needed to set the PIN",
+        "application/json PinCodeRequest, text/json PinCodeRequest, application/*+json PinCodeRequest", true,
+        "202",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails PASSWORD_INCORRECT, PASSWORD_LOCKED, CUSTOMER_NOT_ACTIVE",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post me/pin", "Set the PIN, also when it was forgotten or locked",
+        "application/json SetPinRequest, text/json SetPinRequest, application/*+json SetPinRequest", true,
+        "204",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails PASSWORD_INCORRECT, PASSWORD_LOCKED, VERIFICATION_CODE_INVALID, CUSTOMER_NOT_ACTIVE",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    public async Task Docs_describe_the_endpoints(
         string endpoint, string summary, string? request, bool needsToken, params string[] responses)
     {
         var document = await GetDocumentAsync();
 
-        var method = Assert.Single(
-            document.GetProperty("paths").GetProperty($"/api/v1/auth/{endpoint}").EnumerateObject());
-        Assert.Equal("post", method.Name);
+        var method = Assert.Single(document.GetProperty("paths")
+            .GetProperty($"/api/v1/{endpoint.Split(' ')[1]}").EnumerateObject());
+        Assert.Equal(endpoint.Split(' ')[0], method.Name);
         var operation = method.Value;
         Assert.Equal(summary, operation.GetProperty("summary").GetString());
         Assert.Equal(needsToken, operation.TryGetProperty("security", out _));
-        // Neither endpoint takes an Idempotency-Key.
+        // None of them takes an Idempotency-Key.
         Assert.False(operation.TryGetProperty("parameters", out _));
         Assert.Equal(request, operation.TryGetProperty("requestBody", out var body) ? DescribeContent(body) : null);
         Assert.Equal(
@@ -232,6 +329,20 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [Theory]
     [InlineData("LoginRequest", "email,password", "email:string", "password:string")]
     [InlineData("LoginResponse", "accessToken,expiresAt", "accessToken:string", "expiresAt:string")]
+    [InlineData("VerifyEmailRequest", "code,email", "code:string", "email:string")]
+    [InlineData("ResendEmailCodeRequest", "email", "email:string")]
+    [InlineData(
+        "RegisterRequest", "email,firstName,lastName,password",
+        "email:string", "firstName:string", "lastName:string", "password:string", "phone:null|string")]
+    [InlineData(
+        "RegisterResponse", "customerId,customerNumber,status",
+        "customerId:string", "customerNumber:string", "status:CustomerStatus")]
+    [InlineData(
+        "MeResponse", "email,role,userId",
+        "customerId:null|string", "customerStatus:null|CustomerStatus", "email:string", "pinStatus:null|PinStatus",
+        "role:UserRole", "userId:string")]
+    [InlineData("PinCodeRequest", "password", "password:string")]
+    [InlineData("SetPinRequest", "code,password,pin", "code:string", "password:string", "pin:string")]
     [InlineData(
         "ProblemDetails", "code,status,title,traceId,type",
         "code:string", "status:integer", "title:string", "traceId:string", "type:string")]
@@ -250,7 +361,7 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         Assert.Equal(
             fields,
             schema.GetProperty("properties").EnumerateObject()
-                .Select(p => $"{p.Name}:{p.Value.GetProperty("type")}").Order(StringComparer.Ordinal));
+                .Select(p => $"{p.Name}:{DescribeType(p.Value)}").Order(StringComparer.Ordinal));
     }
 
     [Theory]
@@ -278,6 +389,19 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     private static string DescribeContent(JsonElement element) => string.Join(", ", element
         .GetProperty("content").EnumerateObject()
         .Select(c => $"{c.Name} {c.Value.GetProperty("schema").GetProperty("$ref").GetString()!.Split('/')[^1]}"));
+
+    // Enums are references to their own schema.
+    private static string DescribeType(JsonElement schema)
+    {
+        if (schema.TryGetProperty("type", out var type))
+        {
+            return type.ValueKind == JsonValueKind.Array ? string.Join('|', type.EnumerateArray()) : type.ToString();
+        }
+
+        return schema.TryGetProperty("$ref", out var reference)
+            ? reference.ToString().Split('/')[^1]
+            : string.Join('|', schema.GetProperty("oneOf").EnumerateArray().Select(DescribeType));
+    }
 
     // The description of an error starts with its code.
     private static string DescribeResponse(JsonProperty response)

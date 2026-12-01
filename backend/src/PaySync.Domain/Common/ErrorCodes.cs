@@ -32,6 +32,7 @@ public static class ErrorCodes
     public const string BalanceLimitExceeded = "BALANCE_LIMIT_EXCEEDED";
     public const string ProcessingTimeout = "PROCESSING_TIMEOUT";
     public const string IntegrityCheckFailed = "INTEGRITY_CHECK_FAILED";
+    public const string ReportRangeTooLarge = "REPORT_RANGE_TOO_LARGE";
     public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
     public const string InvalidStateTransition = "INVALID_STATE_TRANSITION";
     public const string Forbidden = "FORBIDDEN";

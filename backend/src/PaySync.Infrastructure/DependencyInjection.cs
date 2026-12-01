@@ -10,12 +10,14 @@ using PaySync.Application.Auth;
 using PaySync.Application.Common;
 using PaySync.Application.Customers;
 using PaySync.Application.Payments;
+using PaySync.Application.Reports;
 using PaySync.Infrastructure.Accounts;
 using PaySync.Infrastructure.Customers;
 using PaySync.Infrastructure.Email;
 using PaySync.Infrastructure.Identity;
 using PaySync.Infrastructure.Payments;
 using PaySync.Infrastructure.Persistence;
+using PaySync.Infrastructure.Reports;
 
 namespace PaySync.Infrastructure;
 
@@ -66,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ITransactionHistory, TransactionHistory>();
+        services.AddScoped<IReportService, ReportService>();
         services.AddSingleton<PaymentProcessor>();
         services.AddSingleton<TransactionRunner>();
         services.AddScoped<PasswordCheck>();

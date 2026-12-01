@@ -53,26 +53,9 @@ public sealed class TransactionsController(ITransactionHistory history) : Contro
         string sort = NewestFirst,
         [FromQuery, Range(1, 100)] int limit = 20)
     {
-        // Binder boş değeri yok sayar, tekrarın ilkini alır; filtre sessizce genişlerdi.
-        string[] names =
-        [
-            nameof(from), nameof(to), nameof(type), nameof(minAmount), nameof(maxAmount), nameof(sort),
-            nameof(limit),
-        ];
-        foreach (var name in names)
-        {
-            if (Request.Query.TryGetValue(name, out var values)
-                && (values.Count != 1 || string.IsNullOrWhiteSpace(values[0])))
-            {
-                ModelState.AddModelError(name, "The parameter must have exactly one value.");
-            }
-        }
-
-        // Boş veya tekrarlanan cursor da geçersiz cursor'dır.
-        if (Request.Query.TryGetValue(nameof(cursor), out var sent))
-        {
-            cursor = sent.ToString();
-        }
+        this.RequireSingleValues(
+            nameof(from), nameof(to), nameof(type), nameof(minAmount), nameof(maxAmount), nameof(sort), nameof(limit));
+        cursor = this.ReadCursor();
 
         var fromInstant = ParseInstant(from, nameof(from));
         var toInstant = ParseInstant(to, nameof(to));

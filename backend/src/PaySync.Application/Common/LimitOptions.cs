@@ -18,6 +18,10 @@ public sealed class LimitOptions : IValidatableObject
     [Range(1, 10_000)]
     public int MaxPage { get; set; } = 500;
 
+    /// <summary>Raporda to - from farkı en çok bu kadar gün olabilir.</summary>
+    [Range(1, 3_660)]
+    public int MaxReportDays { get; set; } = 366;
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         // Ölçek kontrolü "50.000" değerini de reddeder; burada 50 demektir, 50 bin değil.

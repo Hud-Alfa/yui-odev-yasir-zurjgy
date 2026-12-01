@@ -68,6 +68,8 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [InlineData("Limits__MaxOpenAccounts", "0")]
     [InlineData("Limits__MaxPinAttempts", "0")]
     [InlineData("Limits__MaxPage", "0")]
+    [InlineData("Limits__MaxReportDays", "0")]
+    [InlineData("Limits__MaxReportDays", "3661")]
     [InlineData("Payments__AuthorizationMinutes", "0")]
     [InlineData("Payments__LockTimeoutMilliseconds", "0")]
     [InlineData("Payments__CommandTimeoutSeconds", "0")]
@@ -211,6 +213,8 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
                 "/api/v1/me get", "/api/v1/me/pin post", "/api/v1/me/pin/codes post",
                 "/api/v1/me/transaction-limit put",
                 "/api/v1/payment-authorizations/{id}/confirm post",
+                "/api/v1/reports/accounts/{id}/movements get", "/api/v1/reports/periods get",
+                "/api/v1/reports/summary get", "/api/v1/reports/transaction-stats get",
                 "/api/v1/transactions/{reference} get",
                 "/api/v1/transfers/authorizations post", "/api/v1/withdrawals/authorizations post",
             ],
@@ -563,6 +567,43 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "404 application/problem+json ProblemDetails NOT_FOUND",
         "500 application/problem+json ProblemDetails INTERNAL_ERROR",
         "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get reports/accounts/{id}/movements?cursor,from,limit,to",
+        "Report the balances, totals and movements of an account, page by page", null, true,
+        "200 application/json AccountMovementsResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED, INVALID_CURSOR",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "422 application/problem+json ProblemDetails REPORT_RANGE_TOO_LARGE",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get reports/summary?from,to", "Report the money that came in, went out and moved between accounts", null, true,
+        "200 application/json MoneyTotals",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "422 application/problem+json ProblemDetails REPORT_RANGE_TOO_LARGE",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get reports/periods?from,granularity,to", "Report the same totals for each day, week or month", null, true,
+        "200 application/json PeriodTotals[]",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "422 application/problem+json ProblemDetails REPORT_RANGE_TOO_LARGE",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get reports/transaction-stats?from,to,type", "Count the pending, succeeded and failed transactions", null, true,
+        "200 application/json TransactionStatsResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "422 application/problem+json ProblemDetails REPORT_RANGE_TOO_LARGE",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
     public async Task Docs_describe_the_endpoints(
         string endpoint, string summary, string? request, bool needsToken, params string[] responses)
     {
@@ -657,6 +698,24 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "currency:string", "description:null|string", "destinationAccount:null|TransactionAccountResponse",
         "direction:LedgerDirection", "reference:string", "sourceAccount:null|TransactionAccountResponse",
         "status:TransactionStatus", "type:TransactionType")]
+    [InlineData(
+        "AccountMovementsResponse", "closingBalance,in,items,openingBalance,out",
+        "closingBalance:string", "in:string", "items:MovementResponse[]", "nextCursor:null|string",
+        "openingBalance:string", "out:string")]
+    [InlineData(
+        "MovementResponse", "accountVersion,amount,balanceAfter,currency,direction,postedAt,reference,type",
+        "accountVersion:integer", "amount:string", "balanceAfter:string", "currency:string",
+        "description:null|string", "destinationAccount:null|TransactionAccountResponse",
+        "direction:LedgerDirection", "postedAt:string", "reference:string",
+        "sourceAccount:null|TransactionAccountResponse", "type:TransactionType")]
+    [InlineData(
+        "MoneyTotals", "in,internalTransfers,out", "in:string", "internalTransfers:string", "out:string")]
+    [InlineData(
+        "PeriodTotals", "count,in,internalTransfers,out,periodStart",
+        "count:integer", "in:string", "internalTransfers:string", "out:string", "periodStart:string")]
+    [InlineData(
+        "TransactionStatsResponse", "failed,pending,succeeded",
+        "failed:integer", "pending:integer", "succeeded:integer", "successRate:null|number")]
     [InlineData("PinCodeRequest", "password", "password:string")]
     [InlineData("SetPinRequest", "code,password,pin", "code:string", "password:string", "pin:string")]
     [InlineData(
@@ -687,7 +746,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         const string instant =
             @"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})";
         const string amount = @"(0|[1-9][0-9]{0,16})(\.[0-9]{1,2})?";
-        string[] keywords = ["minimum", "maximum", "pattern", "default"];
         var document = await GetDocumentAsync();
 
         var parameters = document.GetProperty("paths").GetProperty("/api/v1/accounts/{id}/transactions")
@@ -706,16 +764,40 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
                 $"to string pattern={instant}",
                 "type TransactionType",
             ],
-            parameters.Select(p =>
-            {
-                var schema = p.GetProperty("schema");
-                return $"{p.GetProperty("name")} {DescribeType(schema)}" + string.Concat(
-                    keywords.Where(name => schema.TryGetProperty(name, out _))
-                        .Select(name => $" {name}={schema.GetProperty(name)}"));
-            }).Order(StringComparer.Ordinal));
+            parameters.Select(DescribeParameter).Order(StringComparer.Ordinal));
         Assert.Equal(
             ["Deposit", "Withdrawal", "Transfer"],
             document.GetProperty("components").GetProperty("schemas").GetProperty("TransactionType")
+                .GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
+    }
+
+    [Theory]
+    [InlineData("accounts/{id}/movements", "cursor string", "limit integer minimum=1 maximum=100 default=20")]
+    [InlineData("summary")]
+    [InlineData("periods", "granularity ReportGranularity required")]
+    [InlineData("transaction-stats", "type TransactionType")]
+    public async Task Docs_describe_the_report_parameters(string report, params string[] others)
+    {
+        const string date = "string pattern=[0-9]{4}-[0-9]{2}-[0-9]{2} required";
+        var document = await GetDocumentAsync();
+
+        var operation = document.GetProperty("paths").GetProperty($"/api/v1/reports/{report}").GetProperty("get");
+        Assert.Equal(
+            others.Concat([$"from {date}", $"to {date}"]).Order(StringComparer.Ordinal),
+            operation.GetProperty("parameters").EnumerateArray()
+                .Where(p => p.GetProperty("in").GetString() == "query")
+                .Select(p => DescribeParameter(p)
+                    + (p.TryGetProperty("required", out var required) && required.GetBoolean() ? " required" : ""))
+                .Order(StringComparer.Ordinal));
+        // Aynı günün sayıları raporlar arasında farklı olabilir; toplamlar sayfalar arasında değişebilir.
+        Assert.Contains(
+            report.StartsWith("accounts", StringComparison.Ordinal)
+                ? "the totals can change between requests"
+                : "numbers for the same day can differ",
+            operation.GetProperty("description").GetString());
+        Assert.Equal(
+            ["Daily", "Weekly", "Monthly"],
+            document.GetProperty("components").GetProperty("schemas").GetProperty("ReportGranularity")
                 .GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
     }
 
@@ -746,6 +828,15 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     private static string DescribeContent(JsonElement element) => string.Join(", ", element
         .GetProperty("content").EnumerateObject()
         .Select(c => $"{c.Name} {DescribeType(c.Value.GetProperty("schema"))}"));
+
+    private static string DescribeParameter(JsonElement parameter)
+    {
+        string[] keywords = ["minimum", "maximum", "pattern", "default"];
+        var schema = parameter.GetProperty("schema");
+        return $"{parameter.GetProperty("name")} {DescribeType(schema)}" + string.Concat(
+            keywords.Where(name => schema.TryGetProperty(name, out _))
+                .Select(name => $" {name}={schema.GetProperty(name)}"));
+    }
 
     private static string DescribeType(JsonElement schema)
     {

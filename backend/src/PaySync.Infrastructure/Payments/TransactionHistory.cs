@@ -29,12 +29,13 @@ internal sealed class TransactionHistory(PaySyncDbContext db, IAccountService ac
         var outgoing = db.Transactions.Where(t => t.SourceAccountId == accountId);
         var incoming = WhereIncomingVisible(
             db.Transactions.Where(t => t.DestinationAccountId == accountId), viewer);
-        var rows = await ReadAsync(TakePage(SelectPage(outgoing).Concat(SelectPage(incoming))), viewer, accountId, ct);
+        var rows = await db.ReadDetailsAsync(
+            TakePage(SelectPage(outgoing).Concat(SelectPage(incoming))), viewer.CustomerId, accountId, ct);
         var items = rows.Take(limit)
             .Select(r => new HistoryItem(
                 r.Details,
                 r.Details.Transaction.SourceAccountId == accountId ? LedgerDirection.Debit : LedgerDirection.Credit,
-                r.BalanceAfter))
+                r.Entry?.BalanceAfter))
             .ToList();
         return new HistoryResult(
             items,
@@ -63,7 +64,7 @@ internal sealed class TransactionHistory(PaySyncDbContext db, IAccountService ac
             found = found.Where(t => t.InitiatedByUserId == viewer.UserId).Union(received);
         }
 
-        return (await ReadAsync(found, viewer, accountId: null, ct)).SingleOrDefault()?.Details;
+        return (await db.ReadDetailsAsync(found, viewer.CustomerId, accountId: null, ct)).SingleOrDefault()?.Details;
     }
 
     // Hedef hesabın sahibi, gönderenin bekleyen veya başarısız transferini görmez.
@@ -136,55 +137,4 @@ internal sealed class TransactionHistory(PaySyncDbContext db, IAccountService ac
             : source.Where(t => EF.Functions.LessThan(
                 ValueTuple.Create(t.CreatedAt, t.Id), ValueTuple.Create(createdAt, id)));
     }
-
-    // Tek sorgu: durum ve bakiye aynı anlık görüntüden gelir. Sistem hesabı müşterisi olmadığı için eşleşmez.
-    private async Task<List<Row>> ReadAsync(
-        IQueryable<Transaction> transactions, HistoryViewer viewer, Guid? accountId, CancellationToken ct)
-    {
-        var owned =
-            from account in db.Accounts
-            join customer in db.Customers on account.CustomerId equals customer.Id
-            select new { account, customer };
-        var rows = await (
-            from transaction in transactions
-            join row in owned on transaction.SourceAccountId equals (Guid?)row.account.Id into sources
-            from source in sources.DefaultIfEmpty()
-            join row in owned on transaction.DestinationAccountId equals (Guid?)row.account.Id into destinations
-            from destination in destinations.DefaultIfEmpty()
-            join row in db.PaymentAuthorizations
-                on transaction.AuthorizationId equals (Guid?)row.Id into authorizations
-            from authorization in authorizations.DefaultIfEmpty()
-            join row in db.LedgerEntries.Where(e => e.AccountId == accountId)
-                on transaction.Id equals row.TransactionId into entries
-            from entry in entries.DefaultIfEmpty()
-            select new
-            {
-                transaction,
-                SourceAccount = source.account,
-                SourceOwner = source.customer,
-                DestinationAccount = destination.account,
-                DestinationOwner = destination.customer,
-                authorization.RecipientMaskedName,
-                entry.BalanceAfter,
-            }).AsNoTracking().ToListAsync(ct);
-
-        // Alıcının adı onaylanan addır; sonradan değişse de işlem aynı adı gösterir.
-        return rows.ConvertAll(r => new Row(
-            new TransactionDetails(
-                r.transaction,
-                View(r.SourceAccount, r.SourceOwner),
-                View(r.DestinationAccount, r.DestinationOwner, r.RecipientMaskedName)),
-            r.BalanceAfter));
-
-        TransactionAccount? View(Account? account, Customer? owner, string? approvedName = null) =>
-            account is null || owner is null
-                ? null
-                : AccountMask.View(
-                    account.AccountNumber,
-                    owner.Id,
-                    viewer.CustomerId,
-                    approvedName ?? AccountMask.MaskName(owner.FirstName, owner.LastName));
-    }
-
-    private sealed record Row(TransactionDetails Details, decimal? BalanceAfter);
 }

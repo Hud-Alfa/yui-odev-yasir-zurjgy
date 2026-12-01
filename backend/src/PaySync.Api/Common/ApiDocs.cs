@@ -60,6 +60,15 @@ internal static class ApiDocs
 
                 properties["status"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
                 schema.Required = new HashSet<string>([.. texts, "status"]);
+                if (context.JsonTypeInfo.Type == typeof(ProblemDetails))
+                {
+                    properties[ApiProblem.RemainingAttempts] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Integer,
+                        Format = "int32",
+                        Description = "Only with PIN_INCORRECT: how many attempts are left.",
+                    };
+                }
             }
 
             return Task.CompletedTask;

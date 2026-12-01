@@ -14,9 +14,17 @@ internal sealed class PinHasher(IOptions<PinKeys> keys, IPasswordHasher<User> ha
     public (string Hash, string KeyId) Hash(Guid userId, string pin)
     {
         var keyId = keys.Value.ActiveId;
-        var mac = HMACSHA256.HashData(
-            keys.Value.Find(keyId)!,
-            CanonicalEncoding.Encode("pin-v1", keyId, CanonicalEncoding.Format(userId), pin));
-        return (hasher.HashPassword(null!, Convert.ToBase64String(mac)), keyId);
+        return (hasher.HashPassword(null!, ComputeMac(keys.Value.Find(keyId)!, keyId, userId, pin)), keyId);
     }
+
+    /// <summary>Slow, but returns null at once if the key of the stored PIN is not configured.</summary>
+    public bool? Verify(Guid userId, string hash, string keyId, string pin) =>
+        keys.Value.Find(keyId) is { } key
+            ? hasher.VerifyHashedPassword(null!, hash, ComputeMac(key, keyId, userId, pin))
+                != PasswordVerificationResult.Failed
+            : null;
+
+    private static string ComputeMac(byte[] key, string keyId, Guid userId, string pin) =>
+        Convert.ToBase64String(HMACSHA256.HashData(
+            key, CanonicalEncoding.Encode("pin-v1", keyId, CanonicalEncoding.Format(userId), pin)));
 }

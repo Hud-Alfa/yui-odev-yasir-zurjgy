@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PaySync.Application.Auditing;
 using PaySync.Application.Auth;
+using PaySync.Application.Common;
 using PaySync.Domain.Common;
 using PaySync.Domain.Customers;
 using PaySync.Domain.Users;
@@ -15,6 +17,7 @@ internal sealed class AuthService(
     UserManager<User> users,
     IPasswordHasher<User> hasher,
     PasswordCheck passwords,
+    IOptions<LimitOptions> limits,
     TimeProvider time) : IAuthService
 {
     public async Task<LoginResult> LoginAsync(
@@ -89,6 +92,7 @@ internal sealed class AuthService(
                 user.Role,
                 user.CustomerId,
                 Status = (CustomerStatus?)customer.Status,
+                customer.TransactionLimit,
                 HasPin = pin.PinHash != null,
                 IsPinLocked = pin.LockedAt != null,
             }).SingleAsync(ct);
@@ -99,7 +103,16 @@ internal sealed class AuthService(
             { HasPin: true } => PinStatus.Set,
             _ => PinStatus.NotSet,
         };
-        return new UserProfile(userId, row.Email!, row.Role, row.CustomerId, row.Status, pinStatus);
+        return new UserProfile(
+            userId,
+            row.Email!,
+            row.Role,
+            row.CustomerId,
+            row.Status,
+            pinStatus,
+            row.CustomerId is null
+                ? null
+                : new TransactionLimits(row.TransactionLimit, limits.Value.SystemMaxTransactionLimit));
     }
 
     private async Task<LoginResult> LoginAsync(

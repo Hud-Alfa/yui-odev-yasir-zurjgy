@@ -14,6 +14,12 @@ public static class ErrorCodes
     public const string VerificationCodeInvalid = "VERIFICATION_CODE_INVALID";
     public const string PasswordIncorrect = "PASSWORD_INCORRECT";
     public const string PasswordLocked = "PASSWORD_LOCKED";
+    public const string PinNotSet = "PIN_NOT_SET";
+    public const string PinIncorrect = "PIN_INCORRECT";
+    public const string PinLocked = "PIN_LOCKED";
+    public const string AccountLimitReached = "ACCOUNT_LIMIT_REACHED";
+    public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
+    public const string InvalidStateTransition = "INVALID_STATE_TRANSITION";
     public const string Forbidden = "FORBIDDEN";
     public const string NotFound = "NOT_FOUND";
     public const string RateLimited = "RATE_LIMITED";

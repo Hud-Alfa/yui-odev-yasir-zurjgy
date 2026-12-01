@@ -5,7 +5,8 @@ namespace PaySync.IntegrationTests;
 
 /// <summary>
 /// Forwards TCP connections to a server. Once frozen it keeps them open but passes no more
-/// data, like a server that hangs.
+/// data, like a server that hangs. It can also lose the answers to commits, so the client
+/// cannot know whether they worked.
 /// </summary>
 internal sealed class FreezableProxy : IDisposable
 {
@@ -28,6 +29,8 @@ internal sealed class FreezableProxy : IDisposable
 
     /// <summary>Completes when the frozen proxy first holds back data.</summary>
     public Task Stalled => _stalled.Task;
+
+    public bool LosesCommitAnswers { get; init; }
 
     public void Freeze() => _frozen = true;
 
@@ -53,13 +56,23 @@ internal sealed class FreezableProxy : IDisposable
         using (var server = new TcpClient())
         {
             await server.ConnectAsync(_host, _port, ct);
+            var committing = false;
             await Task.WhenAny(
-                PumpAsync(client.GetStream(), server.GetStream(), ct),
-                PumpAsync(server.GetStream(), client.GetStream(), ct));
+                PumpAsync(client.GetStream(), server.GetStream(), Request, ct),
+                // Ends the connection once the server has answered.
+                PumpAsync(server.GetStream(), client.GetStream(), _ => !committing, ct));
+
+            bool Request(ReadOnlyMemory<byte> data)
+            {
+                // With the end of the text, because transactions begin with READ COMMITTED.
+                committing = LosesCommitAnswers && data.Span.IndexOf("COMMIT\0"u8) >= 0;
+                return true;
+            }
         }
     }
 
-    private async Task PumpAsync(NetworkStream from, NetworkStream to, CancellationToken ct)
+    private async Task PumpAsync(
+        NetworkStream from, NetworkStream to, Func<ReadOnlyMemory<byte>, bool> isForwarded, CancellationToken ct)
     {
         var buffer = new byte[8192];
         int read;
@@ -69,6 +82,11 @@ internal sealed class FreezableProxy : IDisposable
             {
                 _stalled.TrySetResult();
                 await Task.Delay(Timeout.Infinite, ct);
+            }
+
+            if (!isForwarded(buffer.AsMemory(0, read)))
+            {
+                return;
             }
 
             await to.WriteAsync(buffer.AsMemory(0, read), ct);

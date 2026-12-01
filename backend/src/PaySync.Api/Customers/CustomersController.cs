@@ -58,10 +58,26 @@ public sealed class CustomersController(IRegistrationService registrations) : Co
     }
 }
 
-public sealed class RegisterRequest
+public abstract class CustomerProfileInput
 {
-    private const string NoControlCharacters = @"\P{Cc}+";
+    [Required]
+    [StringLength(100)]
+    [RegularExpression(TextInput.NoControlCharacters)]
+    public string FirstName { get; init; } = "";
 
+    [Required]
+    [StringLength(100)]
+    [RegularExpression(TextInput.NoControlCharacters)]
+    public string LastName { get; init; } = "";
+
+    // The minimum rejects an empty string, which the pattern alone would accept.
+    [StringLength(16, MinimumLength = 9)]
+    [RegularExpression("[+][1-9][0-9]{7,14}")]
+    public string? Phone { get; init; }
+}
+
+public sealed class RegisterRequest : CustomerProfileInput
+{
     // Plain ASCII addresses only. Emails are sent here, so nothing that could end or extend a
     // header gets through. 254 is the longest address SMTP allows.
     [Required]
@@ -72,21 +88,6 @@ public sealed class RegisterRequest
     [Required]
     [StringLength(LoginRequest.MaxPasswordLength)]
     public string Password { get; init; } = "";
-
-    [Required]
-    [StringLength(100)]
-    [RegularExpression(NoControlCharacters)]
-    public string FirstName { get; init; } = "";
-
-    [Required]
-    [StringLength(100)]
-    [RegularExpression(NoControlCharacters)]
-    public string LastName { get; init; } = "";
-
-    // The minimum rejects an empty string, which the pattern alone would accept.
-    [StringLength(16, MinimumLength = 9)]
-    [RegularExpression("[+][1-9][0-9]{7,14}")]
-    public string? Phone { get; init; }
 }
 
 public sealed record RegisterResponse(Guid CustomerId, string CustomerNumber, CustomerStatus Status);

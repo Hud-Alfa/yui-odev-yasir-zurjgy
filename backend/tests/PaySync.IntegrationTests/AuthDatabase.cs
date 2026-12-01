@@ -8,12 +8,15 @@ using PaySync.Infrastructure.Identity;
 namespace PaySync.IntegrationTests;
 
 /// <summary>
-/// A migrated database for tests that commit. It adds users and sessions as the owner,
-/// because the product cannot create most of them yet.
+/// A migrated database for tests that commit. It adds users and sessions as the owner, so a
+/// test does not have to go through registration and approval.
 /// </summary>
 public sealed class AuthDatabase : IAsyncLifetime
 {
     public const string Password = "correct horse battery";
+
+    private static readonly PasswordHasher<User> s_hasher =
+        new(Options.Create(new PasswordHasherOptions { IterationCount = 220_000 }));
 
     private static int s_customerNumber = 1_000_000_000;
 
@@ -101,11 +104,32 @@ public sealed class AuthDatabase : IAsyncLifetime
     internal async Task<string> AddTokenAsync(User user) =>
         TestJwt.Create(TestJwt.Claims(user.Id, await AddSessionAsync(user)));
 
+    internal Task SetPinAsync(User customer, string pin)
+    {
+        var mac = TestKeys.ComputeMac(TestKeys.Pin, "pin-v1", "k1", $"{customer.Id}", pin);
+        return ExecuteAsync(
+            $"""
+            UPDATE pin_credentials
+            SET pin_hash = '{s_hasher.HashPassword(null!, Convert.ToBase64String(mac))}', pin_key_id = 'k1', changed_at = now()
+            WHERE user_id = '{customer.Id}'
+            """);
+    }
+
+    /// <summary>Adds an account with a balance of 0, and returns its ID.</summary>
+    internal async Task<Guid> AddAccountAsync(User customer)
+    {
+        var id = Guid.CreateVersion7();
+        await ExecuteAsync(Rows.Account(
+            ("id", $"'{id}'"),
+            ("account_number", $"'9{Interlocked.Increment(ref s_customerNumber):D11}'"),
+            ("customer_id", $"'{customer.CustomerId}'")));
+        return id;
+    }
+
     private async Task<User> AddUserAsync(UserRole role, Guid? customerId, bool emailConfirmed)
     {
         var id = Guid.CreateVersion7();
         var email = $"{id:N}@example.test";
-        var hasher = new PasswordHasher<User>(Options.Create(new PasswordHasherOptions { IterationCount = 220_000 }));
         var user = new User
         {
             Id = id,
@@ -116,7 +140,7 @@ public sealed class AuthDatabase : IAsyncLifetime
             Email = email,
             NormalizedEmail = email.ToUpperInvariant(),
             EmailConfirmed = emailConfirmed,
-            PasswordHash = hasher.HashPassword(null!, Password),
+            PasswordHash = s_hasher.HashPassword(null!, Password),
             SecurityStamp = Guid.NewGuid().ToString(),
             LockoutEnabled = true,
         };

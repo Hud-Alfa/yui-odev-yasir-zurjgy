@@ -5,7 +5,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using PaySync.Application.Accounts;
 using PaySync.Application.Auth;
+using PaySync.Application.Common;
+using PaySync.Application.Customers;
+using PaySync.Infrastructure.Accounts;
+using PaySync.Infrastructure.Customers;
 using PaySync.Infrastructure.Email;
 using PaySync.Infrastructure.Identity;
 using PaySync.Infrastructure.Persistence;
@@ -56,10 +61,14 @@ public static class DependencyInjection
         services.AddScoped<IAdminSetup, AdminSetup>();
         services.AddScoped<IRegistrationService, RegistrationService>();
         services.AddScoped<IPinService, PinService>();
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<PasswordCheck>();
+        services.AddScoped<PinCheck>();
         services.AddScoped<VerificationCodes>();
         services.AddScoped<PinHasher>();
 
+        services.AddOptions<LimitOptions>().BindConfiguration("Limits").ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<CodeKeys>().BindConfiguration("CodeKeys").ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PinKeys>().BindConfiguration("PinKeys").ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SmtpOptions>().BindConfiguration("Smtp").ValidateDataAnnotations().ValidateOnStart();

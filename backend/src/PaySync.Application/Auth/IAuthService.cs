@@ -33,9 +33,15 @@ public sealed record NewSession(Guid SessionId, Guid UserId, DateTimeOffset Expi
 
 public sealed record CurrentUser(Guid SessionId, Guid UserId, UserRole Role, Guid? CustomerId);
 
-/// <summary>The last three values are null for admins.</summary>
+/// <summary>Everything after the role is null for admins.</summary>
 public sealed record UserProfile(
-    Guid UserId, string Email, UserRole Role, Guid? CustomerId, CustomerStatus? CustomerStatus, PinStatus? PinStatus);
+    Guid UserId,
+    string Email,
+    UserRole Role,
+    Guid? CustomerId,
+    CustomerStatus? CustomerStatus,
+    PinStatus? PinStatus,
+    TransactionLimits? Limits);
 
 public enum PinStatus
 {

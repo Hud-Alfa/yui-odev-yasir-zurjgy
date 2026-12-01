@@ -7,6 +7,8 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
 {
     private const string Origin = "https://app.example.test";
 
+    private static Task<JsonElement>? s_document;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -62,6 +64,13 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [InlineData("Smtp__From", "no-reply@example.test, other@example.test")]
     [InlineData("Jwt__Issuer", "")]
     [InlineData("Jwt__Audience", "")]
+    [InlineData("Limits__SystemMaxTransactionLimit", "0")]
+    // Means 50 here, not 50 thousand.
+    [InlineData("Limits__SystemMaxTransactionLimit", "50.000")]
+    [InlineData("Limits__SystemMaxTransactionLimit", "100000000000000000")]
+    [InlineData("Limits__MaxOpenAccounts", "0")]
+    [InlineData("Limits__MaxPinAttempts", "0")]
+    [InlineData("Limits__MaxPage", "0")]
     public async Task Api_refuses_to_start_with_an_unsafe_setting(string name, string value)
     {
         var (exitCode, output) = await ApiProcess.RunToExitAsync(db.AppConnection, [], (name, value));
@@ -186,10 +195,20 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         var paths = document.GetProperty("paths");
         Assert.Equal(
             [
-                "/api/v1/auth/email-verification", "/api/v1/auth/email-verification/resend", "/api/v1/auth/login",
-                "/api/v1/auth/logout", "/api/v1/customers", "/api/v1/me", "/api/v1/me/pin", "/api/v1/me/pin/codes",
+                "/api/v1/accounts/{id} get", "/api/v1/accounts/{id}/status patch",
+                "/api/v1/auth/email-verification post", "/api/v1/auth/email-verification/resend post",
+                "/api/v1/auth/login post", "/api/v1/auth/logout post",
+                "/api/v1/customers get", "/api/v1/customers post",
+                "/api/v1/customers/{id} get", "/api/v1/customers/{id} put",
+                "/api/v1/customers/{id}/accounts get", "/api/v1/customers/{id}/accounts post",
+                "/api/v1/customers/{id}/approve post", "/api/v1/customers/{id}/reactivate post",
+                "/api/v1/customers/{id}/reject post", "/api/v1/customers/{id}/suspend post",
+                "/api/v1/me get", "/api/v1/me/pin post", "/api/v1/me/pin/codes post",
+                "/api/v1/me/transaction-limit put",
             ],
-            paths.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+            paths.EnumerateObject()
+                .SelectMany(p => p.Value.EnumerateObject().Select(method => $"{p.Name} {method.Name}"))
+                .Order(StringComparer.Ordinal));
         Assert.False(paths.GetProperty("/api/v1/auth/login").GetProperty("post").TryGetProperty("security", out _));
         var requirement = Assert.Single(
             paths.GetProperty("/api/v1/auth/logout").GetProperty("post").GetProperty("security").EnumerateArray());
@@ -307,19 +326,165 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "429 application/problem+json ProblemDetails RATE_LIMITED",
         "500 application/problem+json ProblemDetails INTERNAL_ERROR",
         "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "put me/transaction-limit", "Set the personal limit for one transfer or withdrawal",
+        "application/json TransactionLimitRequest, text/json TransactionLimitRequest, application/*+json TransactionLimitRequest", true,
+        "200 application/json TransactionLimitResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails PIN_NOT_SET, PIN_LOCKED, PIN_INCORRECT, CUSTOMER_NOT_ACTIVE",
+        "429 application/problem+json ProblemDetails RATE_LIMITED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get customers?customerNumber,email,name,page,pageSize,sort,status", "List the customers", null, true,
+        "200 application/json CustomerPage",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get customers/{id}", "Get a customer", null, true,
+        "200 application/json CustomerProfile",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "put customers/{id}", "Update the name and phone of a customer",
+        "application/json UpdateCustomerRequest, text/json UpdateCustomerRequest, application/*+json UpdateCustomerRequest", true,
+        "200 application/json CustomerProfile",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "409 application/problem+json ProblemDetails CONCURRENCY_CONFLICT",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post customers/{id}/approve", "Approve a customer who waits for approval", null, true,
+        "200 application/json CustomerProfile",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "409 application/problem+json ProblemDetails INVALID_STATE_TRANSITION",
+        "422 application/problem+json ProblemDetails EMAIL_NOT_VERIFIED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post customers/{id}/reject", "Reject a customer who waits for approval, which is final",
+        "application/json ReasonRequest, text/json ReasonRequest, application/*+json ReasonRequest", true,
+        "200 application/json CustomerProfile",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "409 application/problem+json ProblemDetails INVALID_STATE_TRANSITION",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post customers/{id}/suspend", "Suspend an active customer, who can still sign in, read and update the profile",
+        "application/json ReasonRequest, text/json ReasonRequest, application/*+json ReasonRequest", true,
+        "200 application/json CustomerProfile",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "409 application/problem+json ProblemDetails INVALID_STATE_TRANSITION",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post customers/{id}/reactivate", "Reactivate a suspended customer",
+        "application/json ReasonRequest, text/json ReasonRequest, application/*+json ReasonRequest", true,
+        "200 application/json CustomerProfile",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "409 application/problem+json ProblemDetails INVALID_STATE_TRANSITION",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "post customers/{id}/accounts", "Open an account for an active customer",
+        "application/json OpenAccountRequest, text/json OpenAccountRequest, application/*+json OpenAccountRequest", true,
+        "201 application/json AccountResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "422 application/problem+json ProblemDetails CUSTOMER_NOT_ACTIVE, ACCOUNT_LIMIT_REACHED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get customers/{id}/accounts?status", "List the accounts of a customer, also the closed ones, oldest first", null, true,
+        "200 application/json AccountResponse[]",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "get accounts/{id}", "Get an account with its balance", null, true,
+        "200 application/json AccountResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
+    [InlineData(
+        "patch accounts/{id}/status", "Make an account active or passive",
+        "application/json AccountStatusRequest, text/json AccountStatusRequest, application/*+json AccountStatusRequest", true,
+        "200 application/json AccountResponse",
+        "400 application/problem+json ValidationProblemDetails VALIDATION_FAILED",
+        "401 application/problem+json ProblemDetails UNAUTHENTICATED",
+        "403 application/problem+json ProblemDetails FORBIDDEN",
+        "404 application/problem+json ProblemDetails NOT_FOUND",
+        "408 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "409 application/problem+json ProblemDetails INVALID_STATE_TRANSITION",
+        "413 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "415 application/problem+json ProblemDetails VALIDATION_FAILED",
+        "500 application/problem+json ProblemDetails INTERNAL_ERROR",
+        "503 application/problem+json ProblemDetails TEMPORARILY_UNAVAILABLE")]
     public async Task Docs_describe_the_endpoints(
         string endpoint, string summary, string? request, bool needsToken, params string[] responses)
     {
         var document = await GetDocumentAsync();
 
-        var method = Assert.Single(document.GetProperty("paths")
-            .GetProperty($"/api/v1/{endpoint.Split(' ')[1]}").EnumerateObject());
-        Assert.Equal(endpoint.Split(' ')[0], method.Name);
-        var operation = method.Value;
+        // The method and the path, then the names of the query parameters.
+        var parts = endpoint.Split(' ', '?');
+        var operation = document.GetProperty("paths").GetProperty($"/api/v1/{parts[1]}").GetProperty(parts[0]);
         Assert.Equal(summary, operation.GetProperty("summary").GetString());
         Assert.Equal(needsToken, operation.TryGetProperty("security", out _));
-        // None of them takes an Idempotency-Key.
-        Assert.False(operation.TryGetProperty("parameters", out _));
+        // The only path parameter is the ID, and none of them takes an Idempotency-Key.
+        Assert.Equal(
+            [
+                .. parts[1].Contains("{id}") ? ["path id"] : Array.Empty<string>(),
+                .. parts.Length > 2 ? parts[2].Split(',').Select(p => $"query {p}") : [],
+            ],
+            operation.TryGetProperty("parameters", out var parameters)
+                ? parameters.EnumerateArray().Select(p => $"{p.GetProperty("in")} {p.GetProperty("name")}")
+                    .Order(StringComparer.Ordinal)
+                : []);
         Assert.Equal(request, operation.TryGetProperty("requestBody", out var body) ? DescribeContent(body) : null);
         Assert.Equal(
             responses,
@@ -339,13 +504,35 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         "customerId:string", "customerNumber:string", "status:CustomerStatus")]
     [InlineData(
         "MeResponse", "email,role,userId",
-        "customerId:null|string", "customerStatus:null|CustomerStatus", "email:string", "pinStatus:null|PinStatus",
-        "role:UserRole", "userId:string")]
+        "customerId:null|string", "customerStatus:null|CustomerStatus", "effectiveTransactionLimit:null|string",
+        "email:string", "pinStatus:null|PinStatus", "role:UserRole", "systemMaxTransactionLimit:null|string",
+        "transactionLimit:null|string", "userId:string")]
+    [InlineData("TransactionLimitRequest", "amount,pin", "amount:string", "pin:string")]
+    [InlineData(
+        "TransactionLimitResponse", "effectiveTransactionLimit,systemMaxTransactionLimit,transactionLimit",
+        "effectiveTransactionLimit:string", "systemMaxTransactionLimit:string", "transactionLimit:string")]
+    [InlineData(
+        "CustomerPage", "hasNext,items,page,pageSize",
+        "hasNext:boolean", "items:CustomerProfile[]", "page:integer", "pageSize:integer")]
+    [InlineData(
+        "CustomerProfile", "createdAt,customerNumber,email,firstName,id,lastName,phone,status,version",
+        "createdAt:string", "customerNumber:string", "email:string", "firstName:string", "id:string",
+        "lastName:string", "phone:null|string", "status:CustomerStatus", "version:integer")]
+    [InlineData(
+        "UpdateCustomerRequest", "firstName,lastName,version",
+        "firstName:string", "lastName:string", "phone:null|string", "version:null|integer")]
+    [InlineData("ReasonRequest", "reason", "reason:string")]
+    [InlineData("OpenAccountRequest", "currency", "currency:string")]
+    [InlineData("AccountStatusRequest", "reason,status", "reason:string", "status:null|AccountStatus")]
+    [InlineData(
+        "AccountResponse", "accountNumber,balance,createdAt,currency,id,status",
+        "accountNumber:string", "balance:string", "closedAt:null|string", "createdAt:string", "currency:string",
+        "id:string", "status:AccountStatus")]
     [InlineData("PinCodeRequest", "password", "password:string")]
     [InlineData("SetPinRequest", "code,password,pin", "code:string", "password:string", "pin:string")]
     [InlineData(
         "ProblemDetails", "code,status,title,traceId,type",
-        "code:string", "status:integer", "title:string", "traceId:string", "type:string")]
+        "code:string", "remainingAttempts:integer", "status:integer", "title:string", "traceId:string", "type:string")]
     // A 400 from the server itself has no errors, so the field is optional.
     [InlineData(
         "ValidationProblemDetails", "code,status,title,traceId,type",
@@ -379,7 +566,10 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         }
     }
 
-    private static async Task<JsonElement> GetDocumentAsync()
+    // Always the same, so one Api is enough for all tests. They run one after the other.
+    private static Task<JsonElement> GetDocumentAsync() => s_document ??= ReadDocumentAsync();
+
+    private static async Task<JsonElement> ReadDocumentAsync()
     {
         using var api = await ApiClient.StartAsync(null, "Development");
         using var http = new HttpClient { BaseAddress = api.BaseAddress };
@@ -388,11 +578,16 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
 
     private static string DescribeContent(JsonElement element) => string.Join(", ", element
         .GetProperty("content").EnumerateObject()
-        .Select(c => $"{c.Name} {c.Value.GetProperty("schema").GetProperty("$ref").GetString()!.Split('/')[^1]}"));
+        .Select(c => $"{c.Name} {DescribeType(c.Value.GetProperty("schema"))}"));
 
     // Enums are references to their own schema.
     private static string DescribeType(JsonElement schema)
     {
+        if (schema.TryGetProperty("items", out var items))
+        {
+            return $"{DescribeType(items)}[]";
+        }
+
         if (schema.TryGetProperty("type", out var type))
         {
             return type.ValueKind == JsonValueKind.Array ? string.Join('|', type.EnumerateArray()) : type.ToString();

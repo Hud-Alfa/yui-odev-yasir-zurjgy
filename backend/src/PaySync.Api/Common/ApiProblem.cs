@@ -13,6 +13,7 @@ namespace PaySync.Api.Common;
 internal static class ApiProblem
 {
     public const string ContentType = "application/problem+json";
+    public const string RemainingAttempts = "remainingAttempts";
 
     /// <summary>The trace ID in responses, the audit log and the scope of every log line.</summary>
     public static string GetTraceId(this HttpContext context) =>
@@ -34,6 +35,27 @@ internal static class ApiProblem
 
     public static ObjectResult Result(HttpContext context, int status, string code) =>
         ToResult(Fill(new ProblemDetails(), context, status, code));
+
+    /// <summary>For the codes that have the same status on every endpoint that uses this.</summary>
+    public static ObjectResult Result(HttpContext context, string code) => Result(
+        context,
+        code switch
+        {
+            ErrorCodes.NotFound => StatusCodes.Status404NotFound,
+            ErrorCodes.ConcurrencyConflict or ErrorCodes.InvalidStateTransition => StatusCodes.Status409Conflict,
+            ErrorCodes.TemporarilyUnavailable => StatusCodes.Status503ServiceUnavailable,
+            _ => StatusCodes.Status422UnprocessableEntity,
+        },
+        code);
+
+    /// <summary>The answer to a wrong PIN that did not lock it.</summary>
+    public static ObjectResult PinIncorrectResult(HttpContext context, int remainingAttempts)
+    {
+        var problem = Fill(
+            new ProblemDetails(), context, StatusCodes.Status422UnprocessableEntity, ErrorCodes.PinIncorrect);
+        problem.Extensions[RemainingAttempts] = remainingAttempts;
+        return ToResult(problem);
+    }
 
     public static ObjectResult ValidationResult(HttpContext context, ModelStateDictionary modelState) =>
         ToResult(Fill(new ValidationProblemDetails(modelState), context, StatusCodes.Status400BadRequest, code: null));

@@ -47,3 +47,13 @@ public sealed class CodeFixture : IAsyncLifetime
     /// <summary>A code that is certainly wrong.</summary>
     internal static string Wrong(string code) => code == "000000" ? "000001" : "000000";
 }
+
+/// <summary>
+/// Classes that share one fixture. They run one after the other, because an Api for each of
+/// them at the same time needs too much memory.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class CustomerTestGroup : ICollectionFixture<CodeFixture>
+{
+    public const string Name = "Customers";
+}

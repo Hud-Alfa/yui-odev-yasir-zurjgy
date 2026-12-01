@@ -16,8 +16,8 @@ using PaySync.Infrastructure.Persistence;
 namespace PaySync.IntegrationTests;
 
 // Hosts the real services and pipeline of the Api in this process, to reach its services and
-// clock. No product endpoint is for admins only, returns the claims or can be called often
-// without side effects, so the tests for these add endpoints that exist only here.
+// clock. No product endpoint returns the claims or can be called often without side effects,
+// so the tests for these add endpoints that exist only here.
 public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatabase>, IAsyncLifetime
 {
     private const int UserLimit = 2;

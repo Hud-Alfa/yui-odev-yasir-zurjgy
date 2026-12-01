@@ -40,7 +40,12 @@ public static class ApiSetup
         builder.Services.AddProblemDetails();
         var enums = new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false);
         // The OpenAPI document is built with these options, the responses with those below.
-        builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(enums));
+        // By default numbers are also read from strings, and the document would say so.
+        builder.Services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(enums);
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+        });
         builder.Services
             .AddControllers(options =>
                 options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider()))
@@ -48,6 +53,7 @@ public static class ApiSetup
             {
                 options.AllowInputFormatterExceptionMessages = false;
                 options.JsonSerializerOptions.Converters.Add(enums);
+                options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
             })
             .ConfigureApiBehaviorOptions(options =>
             {

@@ -2,12 +2,12 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Net.Mime;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using PaySync.Api.Common;
 using PaySync.Application.Auth;
+using PaySync.Application.Customers;
 using PaySync.Domain.Common;
 using PaySync.Domain.Customers;
 using PaySync.Domain.Users;
@@ -20,7 +20,7 @@ namespace PaySync.Api.Auth;
 [ProblemResponse(StatusCodes.Status401Unauthorized, ErrorCodes.Unauthenticated,
     "the token or its session is missing or not valid.")]
 [ProblemResponse(StatusCodes.Status500InternalServerError, ErrorCodes.InternalError, "unexpected error.")]
-public sealed class MeController(IAuthService auth, IPinService pins) : ControllerBase
+public sealed class MeController(IAuthService auth, IPinService pins, ICustomerService customers) : ControllerBase
 {
     private const string PasswordErrors = ErrorCodes.PasswordIncorrect + ", " + ErrorCodes.PasswordLocked;
 
@@ -32,8 +32,19 @@ public sealed class MeController(IAuthService auth, IPinService pins) : Controll
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var profile = await auth.GetProfileAsync(User.GetUserId(), ct);
-        return Ok(new MeResponse(
-            profile.UserId, profile.Email, profile.Role, profile.CustomerId, profile.CustomerStatus, profile.PinStatus));
+        // Customers always get a transactionLimit, even when it is null, and admins never do.
+        return profile.Limits is { } limits
+            ? Ok(new MeResponse(
+                profile.UserId,
+                profile.Email,
+                profile.Role,
+                profile.CustomerId,
+                profile.CustomerStatus,
+                profile.PinStatus,
+                AmountText.Format(limits.Personal),
+                AmountText.Format(limits.SystemMax),
+                AmountText.Format(limits.Effective)))
+            : Ok(new { profile.UserId, profile.Email, profile.Role });
     }
 
     [HttpPost("pin/codes")]
@@ -97,6 +108,53 @@ public sealed class MeController(IAuthService auth, IPinService pins) : Controll
             _ => ApiProblem.Result(HttpContext, StatusCodes.Status422UnprocessableEntity, error),
         };
     }
+
+    [HttpPut("transaction-limit")]
+    [EndpointSummary("Set the personal limit for one transfer or withdrawal")]
+    [Authorize(Roles = nameof(UserRole.Customer))]
+    [EnableRateLimiting(RateLimits.PerUser)]
+    [ProducesResponseType<TransactionLimitResponse>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProblemResponse(StatusCodes.Status400BadRequest, ErrorCodes.ValidationFailed,
+        "the request is not valid, or the amount is above the system limit. The PIN was not checked.")]
+    [ProblemResponse(StatusCodes.Status403Forbidden, ErrorCodes.Forbidden, "only customers have a limit.")]
+    [ProblemResponse(StatusCodes.Status408RequestTimeout, ErrorCodes.ValidationFailed, "the body was sent too slowly.")]
+    [ProblemResponse(StatusCodes.Status413PayloadTooLarge, ErrorCodes.ValidationFailed, "the body is too large.")]
+    [ProblemResponse(StatusCodes.Status415UnsupportedMediaType, ErrorCodes.ValidationFailed, "the body is not JSON.")]
+    [ProblemResponse(StatusCodes.Status422UnprocessableEntity,
+        ErrorCodes.PinNotSet + ", " + ErrorCodes.PinLocked + ", " + ErrorCodes.PinIncorrect + ", "
+        + ErrorCodes.CustomerNotActive,
+        "the limit was not changed. The wrong PIN that locks it is answered with PIN_LOCKED.")]
+    [ProblemResponse(StatusCodes.Status429TooManyRequests, ErrorCodes.RateLimited,
+        "retry after the seconds in Retry-After.")]
+    [ProblemResponse(StatusCodes.Status503ServiceUnavailable, ErrorCodes.TemporarilyUnavailable,
+        "the key of the PIN is not configured, and the attempt was not counted. Or a temporary "
+        + "database problem, and the outcome may be unknown. Do not retry automatically.")]
+    public async Task<IActionResult> SetTransactionLimit(TransactionLimitRequest request)
+    {
+        var result = await customers.SetTransactionLimitAsync(
+            User.GetCustomerId(),
+            User.GetUserId(),
+            AmountText.Parse(request.Amount),
+            request.Pin,
+            HttpContext.GetOrigin());
+        if (result.Limits is { } limits)
+        {
+            return Ok(new TransactionLimitResponse(
+                AmountText.Format(limits.Personal)!,
+                AmountText.Format(limits.SystemMax),
+                AmountText.Format(limits.Effective)));
+        }
+
+        if (result.Error == ErrorCodes.ValidationFailed)
+        {
+            ModelState.AddModelError("amount", "The amount must be above 0 and not above the system limit.");
+            return ApiProblem.ValidationResult(HttpContext, ModelState);
+        }
+
+        return result.RemainingAttempts is { } remainingAttempts
+            ? ApiProblem.PinIncorrectResult(HttpContext, remainingAttempts)
+            : ApiProblem.Result(HttpContext, result.Error!);
+    }
 }
 
 /// <summary>Admins have only the first three fields.</summary>
@@ -104,9 +162,28 @@ public sealed record MeResponse(
     Guid UserId,
     string Email,
     UserRole Role,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CustomerId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CustomerStatus? CustomerStatus = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PinStatus? PinStatus = null);
+    Guid? CustomerId = null,
+    CustomerStatus? CustomerStatus = null,
+    PinStatus? PinStatus = null,
+    string? TransactionLimit = null,
+    string? SystemMaxTransactionLimit = null,
+    string? EffectiveTransactionLimit = null);
+
+public sealed class TransactionLimitRequest
+{
+    [Required]
+    [RegularExpression(AmountText.Pattern)]
+    public string Amount { get; init; } = "";
+
+    [Required]
+    [RegularExpression("[0-9]{6}")]
+    public string Pin { get; init; } = "";
+}
+
+/// <param name="TransactionLimit">The personal limit.</param>
+/// <param name="EffectiveTransactionLimit">The lower of the two limits.</param>
+public sealed record TransactionLimitResponse(
+    string TransactionLimit, string SystemMaxTransactionLimit, string EffectiveTransactionLimit);
 
 public sealed class PinCodeRequest
 {

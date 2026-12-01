@@ -7,7 +7,7 @@ using PaySync.Infrastructure.Identity;
 
 namespace PaySync.IntegrationTests;
 
-// The Api runs as paysync_app. The customers are added directly, because nothing can approve one yet.
+// The Api runs as paysync_app. The customers are added directly, because approval is not tested here.
 public sealed class PinTests(CodeFixture fixture) : IClassFixture<CodeFixture>
 {
     private const string Pin = "482915";

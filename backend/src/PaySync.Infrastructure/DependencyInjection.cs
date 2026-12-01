@@ -24,16 +24,15 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 
-        // Read per scope, so the Api starts and reports its health without a connection string.
+        // Scope başına okunur; Api bağlantı dizesi olmadan da başlar ve sağlığını bildirir.
         services.AddDbContext<PaySyncDbContext>((provider, options) =>
         {
-            // Parsing here makes a malformed string fail outside EF, which would log the parser
-            // error and with it parts of the string.
+            // Burada ayrıştırmak, hatalı dizenin EF dışında patlamasını sağlar; yoksa ayrıştırıcı hatası
+            // ve dizenin parçaları loglanırdı.
             var connection = new NpgsqlConnectionStringBuilder(
                 provider.GetRequiredService<IConfiguration>().GetConnectionString("PaySync"));
             options.UseNpgsql(connection.ConnectionString);
-            // These events log the whole exception, and its message can quote data. The Api logs
-            // every failed request without the message.
+            // Bu olaylar istisnanın tamamını loglar ve mesaj veri alıntılayabilir. Api her başarısız isteği mesajsız loglar.
             options.ConfigureWarnings(warnings => warnings.Ignore(
                 CoreEventId.QueryIterationFailed, CoreEventId.SaveChangesFailed, RelationalEventId.ExecuteUpdateFailed));
         });
@@ -49,12 +48,12 @@ public static class DependencyInjection
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
                 options.User.RequireUniqueEmail = true;
-                // The user name is the email address, which the default character list is too narrow for.
+                // Kullanıcı adı e-posta adresi; varsayılan karakter listesi buna dar geliyor.
                 options.User.AllowedUserNameCharacters = "";
             })
             .AddEntityFrameworkStores<PaySyncDbContext>();
 
-        // The hasher uses PBKDF2-HMAC-SHA512. OWASP asks for 220,000 iterations, the default is 100,000.
+        // Hasher PBKDF2-HMAC-SHA512 kullanır. OWASP 220.000 iterasyon ister, varsayılan 100.000.
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 220_000);
 
         services.AddScoped<IAuthService, AuthService>();

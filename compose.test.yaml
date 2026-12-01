@@ -1,5 +1,5 @@
-# Run through ./test.ps1, which also cleans up and returns the exit code of the tests.
-# Every password here is fake: the database has no published port and lives in memory.
+# ./test.ps1 üzerinden çalışır; o temizliği de yapar ve testlerin çıkış kodunu döndürür.
+# Buradaki parolaların hepsi sahte: veritabanının yayınlanmış portu yok ve bellekte yaşıyor.
 name: paysync-test
 
 services:
@@ -9,7 +9,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # "app", the non-root user of the .NET images.
+    # "app", .NET imajlarının root olmayan kullanıcısı.
     user: "1654:1654"
     init: true
     cap_drop: [ALL]
@@ -20,10 +20,10 @@ services:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      # No build server may outlive the command that started it.
+      # Hiçbir build sunucusu onu başlatan komuttan uzun yaşamamalı.
       MSBUILDDISABLENODEREUSE: "1"
       UseSharedCompilation: "false"
-      # No value: taken from the environment as it is. Set by test.ps1.
+      # Değer yok: ortamdan olduğu gibi alınır. test.ps1 ayarlar.
       PAYSYNC_TEST_FILTER:
       PAYSYNC_TEST_ADMIN_CONNECTION: Host=db;Database=postgres;Username=postgres;Password=test-only-admin
       PAYSYNC_TEST_MIGRATOR_CONNECTION: Host=db;Username=paysync_migrator;Password=test-only-migrator
@@ -36,20 +36,20 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
     environment:
-      # Same as development: 02-database.sql must not run on the "postgres" database.
+      # Geliştirmeyle aynı: 02-database.sql "postgres" veritabanında çalışmamalı.
       POSTGRES_DB: paysync
       POSTGRES_PASSWORD: test-only-admin
-      # The image trusts connections from inside the container unless told otherwise.
+      # İmaj, belirtilmedikçe container içinden gelen bağlantılara güvenir.
       POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
       PAYSYNC_MIGRATOR_PASSWORD: test-only-migrator
       PAYSYNC_APP_PASSWORD: test-only-app
-    # Covers the image's VOLUME path, so Docker creates no anonymous volume.
+    # İmajın VOLUME yolunu kapsar, Docker anonim volume oluşturmasın.
     tmpfs:
       - /var/lib/postgresql:size=384m
     volumes:
       - ./backend/db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      # TCP on purpose: the server that runs the init scripts listens on the Unix socket only.
+      # Bilerek TCP: init script'lerini çalıştıran sunucu yalnızca Unix soketini dinler.
       test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 2s
       timeout: 3s

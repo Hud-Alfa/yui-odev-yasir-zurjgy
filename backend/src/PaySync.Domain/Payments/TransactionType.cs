@@ -1,7 +1,7 @@
 namespace PaySync.Domain.Payments;
 
-// Stored by name and part of the payment hash. The names must match the check constraints on
-// transactions.type and payment_authorizations.type.
+// Adıyla saklanır ve ödeme hash'inin parçasıdır. Adlar transactions.type ve
+// payment_authorizations.type CHECK kısıtlarıyla eşleşmeli.
 public enum TransactionType
 {
     Deposit,

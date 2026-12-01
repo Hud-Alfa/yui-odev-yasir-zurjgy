@@ -10,7 +10,6 @@ using PaySync.Infrastructure.Persistence;
 
 namespace PaySync.Infrastructure.Identity;
 
-/// <summary>The only place that checks a PIN.</summary>
 internal sealed partial class PinCheck(
     PaySyncDbContext db,
     PinHasher pins,
@@ -18,17 +17,11 @@ internal sealed partial class PinCheck(
     TimeProvider time,
     ILogger<PinCheck> logger)
 {
-    /// <summary>
-    /// Keeps the PIN locked until the transaction ends, so parallel guesses cannot get around
-    /// the limit. It takes no token: a client that disconnects must not undo a counted attempt.
-    /// The context must not track the PIN yet.
-    /// <para>
-    /// A right PIN resets the count, which the caller has to save and commit. A wrong PIN is
-    /// committed here, so no caller can lose it. The caller must not have changed anything yet.
-    /// If that commit fails, the attempt may still have been counted, so nothing may retry it.
-    /// </para>
-    /// </summary>
-    /// <returns>The code of the error, or null if the PIN is right.</returns>
+    // PIN'i transaction bitene kadar kilitli tutar; paralel tahminler sınırı aşamaz. Token almaz: bağlantıyı
+    // kesen istemci sayılmış denemeyi geri alamaz. Context PIN'i henüz izlememeli.
+    // Doğru PIN sayacı sıfırlar; kaydetmek ve commit etmek çağıranın işi. Yanlış PIN burada commit edilir, çağıran
+    // onu kaybedemez; çağıran önce hiçbir şey değiştirmemiş olmalı. Bu commit başarısız olursa deneme yine de
+    // sayılmış olabilir, bu yüzden hiçbir şey yeniden denememeli. Hata kodu döner, PIN doğruysa null.
     public async Task<(string? Error, int? RemainingAttempts)> CheckAsync(
         IDbContextTransaction transaction, Guid userId, string pin, RequestOrigin origin)
     {
@@ -45,7 +38,7 @@ internal sealed partial class PinCheck(
             return (ErrorCodes.PinLocked, null);
         }
 
-        // A check constraint makes sure that a stored PIN has a key ID.
+        // CHECK kısıtı saklı PIN'in key ID'si olmasını garanti eder.
         var matches = pins.Verify(userId, credential.PinHash, credential.PinKeyId!, pin);
         if (matches is null)
         {

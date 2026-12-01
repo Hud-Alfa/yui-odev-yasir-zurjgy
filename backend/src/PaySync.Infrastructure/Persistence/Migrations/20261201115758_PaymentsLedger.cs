@@ -204,8 +204,7 @@ public partial class PaymentsLedger : Migration
             END
             $$;
 
-            -- The copy of OLD takes over the columns that may change, so every other column is
-            -- compared, including any that is added later.
+            -- OLD kopyasına yalnızca değişebilen kolonlar aktarılır; sonradan eklenenler dahil gerisi karşılaştırılır.
             CREATE FUNCTION guard_payment_authorization() RETURNS trigger
             LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
             DECLARE
@@ -248,8 +247,8 @@ public partial class PaymentsLedger : Migration
             END
             $$;
 
-            -- Runs at commit and reads the final rows. It needs no lock: entries pass only together
-            -- with the change to Succeeded, and the unique index leaves no room for later ones.
+            -- COMMIT'te son hali okur. Kilit gerekmez: defter satırları yalnızca Succeeded geçişiyle
+            -- birlikte kabul edilir, sonradan ekleneni unique indeks reddeder.
             CREATE FUNCTION check_transaction_posting() RETURNS trigger
             LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
             DECLARE
@@ -355,7 +354,7 @@ public partial class PaymentsLedger : Migration
         migrationBuilder.DropTable(
             name: "payment_authorizations");
 
-        // Dropping the tables removes the triggers but not their functions.
+        // Tablolarla birlikte trigger'lar silinir, fonksiyonları kalır.
         migrationBuilder.Sql(
             """
             DROP FUNCTION check_transaction_posting(), guard_transaction(), guard_payment_authorization(),

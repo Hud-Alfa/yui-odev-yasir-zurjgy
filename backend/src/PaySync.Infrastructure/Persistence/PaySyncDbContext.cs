@@ -34,7 +34,7 @@ public sealed class PaySyncDbContext(DbContextOptions<PaySyncDbContext> options)
     {
         base.ConfigureConventions(configurationBuilder);
 
-        // Parent rows are never deleted, so a foreign key gets an index only when a query needs it.
+        // Ana satırlar silinmez; foreign key'e yalnızca sorgu gerektirirse indeks verilir.
         configurationBuilder.Conventions.Remove<ForeignKeyIndexConvention>();
     }
 

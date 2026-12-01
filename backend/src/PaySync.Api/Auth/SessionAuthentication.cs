@@ -42,12 +42,10 @@ internal static class SessionAuthentication
 
     public static Guid GetSessionId(this ClaimsPrincipal user) => GetId(user, JwtRegisteredClaimNames.Sid);
 
-    /// <summary>For customers only; admins have none.</summary>
+    /// <summary>Yalnızca müşteri için; adminde yok.</summary>
     public static Guid GetCustomerId(this ClaimsPrincipal user) => GetId(user, CustomerClaim);
 
-    /// <summary>
-    /// The only customer whose records the caller may use. Null for an admin, who may use all of them.
-    /// </summary>
+    // Çağıranın kayıtlarını kullanabileceği tek müşteri. Admin için null; hepsini kullanabilir.
     public static Guid? GetCustomerScope(this ClaimsPrincipal user) =>
         user.IsInRole(nameof(UserRole.Admin)) ? null : user.GetCustomerId();
 
@@ -72,7 +70,7 @@ internal static class SessionAuthentication
             return;
         }
 
-        // Replaces every claim of the token, so a role inside a token never counts.
+        // Token'daki bütün claim'lerin yerini alır; token içindeki rol hiç geçerli olmaz.
         List<Claim> claims =
         [
             new(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),

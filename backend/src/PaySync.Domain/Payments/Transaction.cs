@@ -12,7 +12,6 @@ public sealed class Transaction
 
     public required Guid InitiatedByUserId { get; init; }
 
-    /// <summary>Only on transfers and withdrawals; deposits have an <see cref="IdempotencyKey"/>.</summary>
     public Guid? AuthorizationId { get; init; }
 
     public string? IdempotencyKey { get; init; }
@@ -21,10 +20,8 @@ public sealed class Transaction
 
     public short HashVersion { get; init; } = PaymentHash.Version;
 
-    /// <summary>Null on deposits.</summary>
     public Guid? SourceAccountId { get; init; }
 
-    /// <summary>Null on withdrawals.</summary>
     public Guid? DestinationAccountId { get; init; }
 
     public required decimal Amount { get; init; }
@@ -33,7 +30,6 @@ public sealed class Transaction
 
     public string? Description { get; init; }
 
-    /// <summary>Only on failed transactions.</summary>
     public string? ErrorCode { get; private set; }
 
     public required DateTimeOffset CreatedAt { get; init; }

@@ -259,8 +259,8 @@ public partial class IdentitySessionsPinAudit : Migration
             unique: true,
             filter: "consumed_at IS NULL AND invalidated_at IS NULL");
 
-        // Shared by every append-only table. A statement trigger also covers TRUNCATE. The fixed
-        // search_path keeps the caller from choosing what the names in the function mean.
+        // Yalnızca eklenen tabloların ortak trigger'ı; statement düzeyinde olduğundan TRUNCATE'i de yakalar.
+        // Sabit search_path, fonksiyondaki adların çağırana göre değişmesini önler.
         migrationBuilder.Sql(
             """
             CREATE FUNCTION reject_mutation() RETURNS trigger
@@ -328,7 +328,7 @@ public partial class IdentitySessionsPinAudit : Migration
             name: "ix_customers_status_created_at_id",
             table: "customers");
 
-        // Dropping the table removes the trigger but not its function.
+        // Tabloyla birlikte trigger silinir, fonksiyonu kalır.
         migrationBuilder.Sql("DROP FUNCTION reject_mutation();");
     }
 }

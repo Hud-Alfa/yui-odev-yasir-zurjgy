@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>Keeps every message and exception that is logged, as a text log would.</summary>
 internal sealed class LogCatcher : ILoggerProvider, ILogger
 {
     private readonly ConcurrentQueue<string> _entries = new();

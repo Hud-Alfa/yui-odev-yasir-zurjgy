@@ -1,4 +1,4 @@
-# Local notes and assistant files
+# Yerel notlar ve yardımcı araç dosyaları
 /notlar/
 /yui_*_odevi.md
 /PROGRESS.md
@@ -7,7 +7,7 @@ CLAUDE.local.md
 .claude/
 .mcp.json
 
-# Secrets and local settings
+# Gizli bilgiler ve yerel ayarlar
 .env
 .env.*
 !.env.example
@@ -42,12 +42,12 @@ web-build/
 *.tsbuildinfo
 npm-debug.log*
 
-# Database dumps and load test output
+# Veritabanı dökümleri ve yük testi çıktıları
 *.dump
 *.backup
 /load-tests/results/
 
-# Logs, editors and OS
+# Loglar, editörler ve işletim sistemi
 logs/
 *.log
 .vs/
@@ -56,7 +56,7 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Original brand sources; final app assets live in frontend/assets/
+# Özgün marka kaynakları; son uygulama varlıkları frontend/assets/ altında
 /icon.svg
 /icon.png
 /markakimligi.png

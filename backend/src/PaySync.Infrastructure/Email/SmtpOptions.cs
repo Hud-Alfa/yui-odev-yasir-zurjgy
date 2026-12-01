@@ -14,7 +14,6 @@ internal sealed class SmtpOptions : IValidatableObject
     [Required]
     public string From { get; set; } = "";
 
-    /// <summary>For one email, from connecting to the end.</summary>
     [Range(1, 60)]
     public int TimeoutSeconds { get; set; } = 10;
 

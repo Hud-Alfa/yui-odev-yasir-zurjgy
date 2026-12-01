@@ -10,10 +10,8 @@ using PaySync.Infrastructure.Persistence;
 
 namespace PaySync.Infrastructure.Identity;
 
-/// <summary>
-/// Issues and checks emailed codes inside the transaction of the caller. Every limit is read
-/// from the database and uses its clock.
-/// </summary>
+// Çağıranın transaction'ı içinde e-posta kodlarını verir ve kontrol eder.
+// Her limit veritabanından okunur ve onun saatini kullanır.
 internal sealed partial class VerificationCodes(
     PaySyncDbContext db, IOptions<CodeKeys> keys, ILogger<VerificationCodes> logger)
 {
@@ -33,15 +31,12 @@ internal sealed partial class VerificationCodes(
         KeyMissing,
     }
 
-    /// <summary>
-    /// Replaces the current code, or returns no code and how long to wait. The caller must hold
-    /// the lock on the user, and may email the code only after the commit.
-    /// </summary>
+    // Mevcut kodu değiştirir ya da kod vermeyip ne kadar beklenmesi gerektiğini döner. Çağıran kullanıcı
+    // kilidini tutmalı; kodu ancak commit'ten sonra e-postalayabilir.
     public async Task<(string? Code, DateTimeOffset ExpiresAt, TimeSpan RetryAfter)> IssueAsync(
         Guid userId, VerificationPurpose purpose, RequestOrigin origin, Guid? actorUserId, CancellationToken ct)
     {
         var now = await db.GetDatabaseClockAsync(ct);
-        // Every code counts, whatever its state. Newest first.
         var issued = await db.VerificationCodes
             .Where(c => c.UserId == userId && c.Purpose == purpose)
             .OrderByDescending(c => c.CreatedAt)
@@ -60,7 +55,7 @@ internal sealed partial class VerificationCodes(
             return (null, default, retryAfter);
         }
 
-        // Before the insert: a unique index allows one current code per user and purpose.
+        // Insert'ten önce: benzersiz indeks kullanıcı ve amaç başına tek geçerli koda izin verir.
         await db.VerificationCodes
             .Where(c => c.UserId == userId && c.Purpose == purpose && c.ConsumedAt == null && c.InvalidatedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.InvalidatedAt, now), ct);
@@ -83,20 +78,16 @@ internal sealed partial class VerificationCodes(
         await db.SaveChangesAsync(ct);
         return (code, expiresAt, TimeSpan.Zero);
 
-        // A window has room again once its max-th newest code has left it.
         TimeSpan WaitFor(int max, TimeSpan window) =>
             issued.Count < max ? TimeSpan.Zero : issued[max - 1] + window - now;
     }
 
-    /// <summary>
-    /// Locks the current code and checks it. To use up the code or count the failed attempt,
-    /// the caller has to save and commit.
-    /// </summary>
+    // Geçerli kodu kilitler ve kontrol eder. Kodu tüketmek veya yanlış denemeyi saymak için
+    // çağıranın kaydedip commit etmesi gerekir.
     public async Task<CheckResult> CheckAsync(
         Guid userId, VerificationPurpose purpose, string code, RequestOrigin origin, Guid? actorUserId)
     {
-        // After waiting for the lock PostgreSQL checks the conditions again, so a code that was
-        // used in the meantime is not found.
+        // Kilidi bekledikten sonra PostgreSQL koşulları yeniden kontrol eder; bu arada kullanılan kod bulunmaz.
         var current = (await db.VerificationCodes
             .FromSql(
                 $"""

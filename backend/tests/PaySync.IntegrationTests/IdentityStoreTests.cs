@@ -16,7 +16,6 @@ using PaySync.Infrastructure.Persistence;
 
 namespace PaySync.IntegrationTests;
 
-// Uses the services exactly as AddInfrastructure registers them, as paysync_app.
 public sealed class IdentityStoreTests(AuthDatabase db) : IClassFixture<AuthDatabase>
 {
     private static readonly string[] UpdatableColumns =
@@ -41,7 +40,6 @@ public sealed class IdentityStoreTests(AuthDatabase db) : IClassFixture<AuthData
         var user = (await users.FindByIdAsync(customer.Id.ToString()))!;
         commands.Clear();
 
-        // Tries to change everything that must stay as it is, next to a change that is allowed.
         user.UserName = user.Email = "changed@example.test";
         context.Entry(user).Property(u => u.Role).CurrentValue = UserRole.Admin;
         context.Entry(user).Property(u => u.CustomerId).CurrentValue = null;
@@ -66,7 +64,7 @@ public sealed class IdentityStoreTests(AuthDatabase db) : IClassFixture<AuthData
         await using var provider = CreateServices([]);
         await using var scope = provider.CreateAsyncScope();
 
-        // IdentityOptions can change the model, and the migrations are created without them.
+        // IdentityOptions modeli değiştirebilir; migration'lar onlarsız üretilir.
         Assert.False(scope.ServiceProvider.GetRequiredService<PaySyncDbContext>().Database.HasPendingModelChanges());
     }
 
@@ -79,11 +77,9 @@ public sealed class IdentityStoreTests(AuthDatabase db) : IClassFixture<AuthData
         var hash = Convert.FromBase64String(
             scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>().HashPassword(null!, AuthDatabase.Password));
 
-        // Layout: format 1, PRF, iterations, salt length, salt, subkey.
         Assert.Equal(1, hash[0]);
         Assert.Equal(220_000u, BinaryPrimitives.ReadUInt32BigEndian(hash.AsSpan(5)));
         Assert.Equal(16u, BinaryPrimitives.ReadUInt32BigEndian(hash.AsSpan(9)));
-        // Computed again without Identity, so the algorithm is not just a number in the header.
         var subkey = Rfc2898DeriveBytes.Pbkdf2(
             Encoding.UTF8.GetBytes(AuthDatabase.Password), hash.AsSpan(13, 16), 220_000, HashAlgorithmName.SHA512, hash.Length - 29);
         Assert.Equal(32, subkey.Length);

@@ -2,8 +2,6 @@ using Npgsql;
 
 namespace PaySync.IntegrationTests;
 
-// Raw SQL as the table owner, so nothing but the database can reject a row. Each rejection
-// checks the SQLSTATE and the constraint name, so it cannot pass for another reason.
 public class SchemaConstraintTests(MigratedDatabase db) : IClassFixture<MigratedDatabase>
 {
     private static readonly string[] CustomerNotNull =
@@ -124,9 +122,8 @@ public class SchemaConstraintTests(MigratedDatabase db) : IClassFixture<Migrated
             "ck_accounts_kind_fields");
     }
 
-    // The trigger only guards rows that are already closed, so ck_accounts_kind_fields is
-    // what keeps a system account from being closed. ck_accounts_closure is dropped first
-    // because it would reject the same row; the rollback brings it back.
+    // Trigger yalnızca zaten kapalı satırları korur; sistem hesabının kapatılmasını ck_accounts_kind_fields engeller.
+    // ck_accounts_closure önce kaldırılır (aynı satırı reddederdi); rollback onu geri getirir.
     [Fact]
     public async Task System_account_cannot_be_closed()
     {
@@ -170,7 +167,6 @@ public class SchemaConstraintTests(MigratedDatabase db) : IClassFixture<Migrated
     {
         await using var session = await db.AsMigratorAsync();
 
-        // A second customer account in TRY is fine, so the index really is partial.
         Assert.Equal(1, await session.ExecuteAsync(Rows.NewAccount()));
         AssertError(
             await session.FailsAsync(Rows.NewSystemAccount()),
@@ -196,7 +192,7 @@ public class SchemaConstraintTests(MigratedDatabase db) : IClassFixture<Migrated
 
         var error = await session.FailsAsync($"DELETE FROM customers WHERE id = '{MigratedDatabase.CustomerId}'");
 
-        // RESTRICT has its own SQLSTATE since PostgreSQL 18; NO ACTION would give 23503.
+        // RESTRICT PostgreSQL 18'den beri kendi SQLSTATE'ine sahip; NO ACTION 23503 verirdi.
         AssertError(error, PostgresErrorCodes.RestrictViolation, "fk_accounts_customers_customer_id");
         Assert.Equal(["r"], await session.QueryAsync(
             "SELECT confdeltype::text FROM pg_constraint WHERE contype = 'f' AND conname = 'fk_accounts_customers_customer_id'"));
@@ -233,7 +229,6 @@ public class SchemaConstraintTests(MigratedDatabase db) : IClassFixture<Migrated
         await using var session = await db.AsMigratorAsync();
         const string target = $"WHERE id = '{MigratedDatabase.AccountId}'";
 
-        // Closing is allowed; any later update is not, even one that changes nothing.
         Assert.Equal(1, await session.ExecuteAsync(
             $"UPDATE accounts SET status = 'Closed', closed_at = now() {target}"));
 
@@ -255,7 +250,6 @@ public class SchemaConstraintTests(MigratedDatabase db) : IClassFixture<Migrated
             $"UPDATE accounts SET balance = 10.50, version = version + 1 WHERE id = '{MigratedDatabase.AccountId}'"));
     }
 
-    // The app role may update both columns, so only the checks can stop it.
     [Theory]
     [InlineData("customers", "transaction_limit", MigratedDatabase.CustomerId, "ck_customers_transaction_limit")]
     [InlineData("accounts", "balance", MigratedDatabase.AccountId, "ck_accounts_kind_fields")]
@@ -269,7 +263,6 @@ public class SchemaConstraintTests(MigratedDatabase db) : IClassFixture<Migrated
             constraint);
     }
 
-    // Guards the list above: a new constraint or index must come with its own test.
     [Fact]
     public async Task Constraints_and_indexes_are_exactly_the_expected_ones()
     {

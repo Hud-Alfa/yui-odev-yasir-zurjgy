@@ -12,14 +12,13 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
         builder.ToTable("ledger_entries", table =>
         {
             table.HasCheckConstraint("ck_ledger_entries_direction", "direction IN ('Debit', 'Credit')");
-            // NaN sorts above every number, so it needs its own test.
+            // NaN her sayıdan büyük sıralanır, ayrı testi gerekir.
             table.HasCheckConstraint("ck_ledger_entries_amount", "amount > 0 AND amount <> 'NaN'::numeric");
             table.HasCheckConstraint(
                 "ck_ledger_entries_balance_after",
                 "balance_after IS NULL OR (balance_after >= 0 AND balance_after <> 'NaN'::numeric)");
             table.HasCheckConstraint(
                 "ck_ledger_entries_account_version", "account_version IS NULL OR account_version > 0");
-            // Customer entries have both, system entries have neither.
             table.HasCheckConstraint(
                 "ck_ledger_entries_customer_fields", "num_nonnulls(balance_after, account_version) IN (0, 2)");
         });

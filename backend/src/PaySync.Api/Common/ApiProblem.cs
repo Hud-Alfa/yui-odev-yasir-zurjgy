@@ -9,17 +9,15 @@ using PaySync.Domain.Common;
 
 namespace PaySync.Api.Common;
 
-/// <summary>Builds every error response, so all of them have the same fields.</summary>
 internal static class ApiProblem
 {
     public const string ContentType = "application/problem+json";
     public const string RemainingAttempts = "remainingAttempts";
 
-    /// <summary>The trace ID in responses, the audit log and the scope of every log line.</summary>
     public static string GetTraceId(this HttpContext context) =>
         Activity.Current?.TraceId.ToHexString() ?? context.TraceIdentifier;
 
-    // Forwarded headers are not read: without a trusted proxy anyone can set them.
+    // Forwarded başlıkları okunmaz: güvenilir proxy olmadan herkes ayarlayabilir.
     public static RequestOrigin GetOrigin(this HttpContext context)
     {
         var ip = context.Connection.RemoteIpAddress;
@@ -36,7 +34,6 @@ internal static class ApiProblem
     public static ObjectResult Result(HttpContext context, int status, string code) =>
         ToResult(Fill(new ProblemDetails(), context, status, code));
 
-    /// <summary>For the codes that have the same status on every endpoint that uses this.</summary>
     public static ObjectResult Result(HttpContext context, string code) => Result(
         context,
         code switch
@@ -48,7 +45,6 @@ internal static class ApiProblem
         },
         code);
 
-    /// <summary>The answer to a wrong PIN that did not lock it.</summary>
     public static ObjectResult PinIncorrectResult(HttpContext context, int remainingAttempts)
     {
         var problem = Fill(
@@ -65,7 +61,7 @@ internal static class ApiProblem
 
     private static ProblemDetails Fill(ProblemDetails problem, HttpContext context, int status, string? code)
     {
-        // The code identifies the problem; "about:blank" makes the title the HTTP reason phrase.
+        // Kod sorunu tanımlar; "about:blank" başlığı HTTP reason phrase yapar.
         problem.Type = "about:blank";
         problem.Title = ReasonPhrases.GetReasonPhrase(status);
         problem.Status = status;
@@ -81,7 +77,7 @@ internal static class ApiProblem
         StatusCodes.Status404NotFound => ErrorCodes.NotFound,
         StatusCodes.Status429TooManyRequests => ErrorCodes.RateLimited,
         StatusCodes.Status503ServiceUnavailable => ErrorCodes.TemporarilyUnavailable,
-        // Wrong method, media type, size and the like.
+        // Yanlış metot, media type, boyut vb.
         < 500 => ErrorCodes.ValidationFailed,
         _ => ErrorCodes.InternalError,
     };
@@ -91,16 +87,16 @@ internal sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> l
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
     {
-        // Raised by the server for a bad request, for example a body that is too large.
+        // Sunucu kötü istek için üretir, örneğin çok büyük gövde.
         if (exception is BadHttpRequestException badRequest)
         {
             await ApiProblem.WriteAsync(context, badRequest.StatusCode);
             return true;
         }
 
-        // EF wraps the errors of the database.
+        // EF veritabanı hatalarını sarmalar.
         var database = Causes(exception).OfType<DbException>().FirstOrDefault();
-        // Messages can quote the connection string or user input, so they are not logged.
+        // Mesajlar bağlantı dizesini veya kullanıcı girdisini alıntılayabilir; loglanmaz.
         LogFailure(logger, string.Join(" > ", Causes(exception).Select(e => e.GetType().Name)), database?.SqlState, exception.StackTrace);
         await ApiProblem.WriteAsync(
             context,

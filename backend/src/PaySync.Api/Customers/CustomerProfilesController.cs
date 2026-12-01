@@ -13,7 +13,6 @@ using PaySync.Domain.Users;
 
 namespace PaySync.Api.Customers;
 
-// Registration is in its own controller because it is public.
 [ApiController]
 [Route("api/v1/customers")]
 [Tags("Customers")]
@@ -145,7 +144,6 @@ public sealed class CustomerProfilesController(ICustomerService customers, IOpti
 
 public sealed class UpdateCustomerRequest : CustomerProfileInput
 {
-    /// <summary>The version that was read before the change.</summary>
     [Required]
     public uint? Version { get; init; }
 }

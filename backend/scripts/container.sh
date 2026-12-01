@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Container entry point: "verify" runs every check, "migrate" applies the migration bundle,
-# "serve" runs the Api and "create-admin" creates the first admin. It reads the password from
-# stdin as Base64, see create-admin.ps1.
+# Container giriş noktası: verify, migrate, serve ve create-admin.
+# create-admin parolayı stdin'den Base64 okur, bkz. create-admin.ps1.
 set -euo pipefail
 
-# Keeps the secrets as plain shell variables, so the build does not inherit them. init and
-# this shell still show them in /proc/<pid>/environ, which processes of the same user can read.
+# Secret'lar düz shell değişkeni olarak tutulur, build onları miras almaz. init ve bu shell
+# onları yine de /proc/<pid>/environ'da gösterir; aynı kullanıcının süreçleri okuyabilir.
 secrets=(PGPASSWORD Jwt__SigningKey CodeKeys__Keys__k1 PinKeys__Keys__k1 PAYSYNC_ADMIN_EMAIL PAYSYNC_ADMIN_PASSWORD)
 export -n "${secrets[@]}"
 
@@ -14,8 +13,8 @@ if [ "${1:-}" = create-admin ]; then
         echo "error: there is no password on stdin, run create-admin.ps1" >&2
         exit 64
     fi
-    # Before the build, so that nothing else can read it. Removes only the byte order marks and
-    # the line end that PowerShell can add. Anything else that is not Base64 is an error.
+    # Build'den önce okunur, başka süreç okuyamasın. Yalnızca BOM'u ve PowerShell'in ekleyebildiği satır
+    # sonunu siler; Base64 olmayan başka her şey hatadır.
     PAYSYNC_ADMIN_PASSWORD=$(LC_ALL=C sed -E '1s/^(\xEF\xBB\xBF)+//; s/\r$//' | base64 --decode)
     if [ -z "$PAYSYNC_ADMIN_PASSWORD" ]; then
         echo "error: the password on stdin is empty" >&2
@@ -24,7 +23,7 @@ if [ "${1:-}" = create-admin ]; then
 fi
 
 if [ "${1:-}" = serve ]; then
-    # A restarted container keeps its files, and the exec in run_api leaves no one to clean up.
+    # Yeniden başlayan container dosyalarını korur; run_api içindeki exec temizleyecek süreç bırakmaz.
     rm -rf -- /tmp/paysync-serve.*
     work=$(mktemp -d /tmp/paysync-serve.XXXXXXXXXX)
 else
@@ -41,13 +40,13 @@ verify() {
     build
     local filter=()
     if [ -n "${PAYSYNC_TEST_FILTER:-}" ]; then
-        # The minimum counts the whole run. A single project without a match (exit code 8) is
-        # fine. With "=" the value cannot become an option of its own.
+        # En az test sayısı bütün koşu içindir. Tek bir projede eşleşme olmaması (çıkış kodu 8) sorun değil.
+        # "=" değerin ayrı bir seçenek sayılmasını önler.
         filter=(--minimum-expected-tests 1 -- --ignore-exit-code 8 "--filter-method=$PAYSYNC_TEST_FILTER")
     fi
     PAYSYNC_TEST_BUNDLE="$work/efbundle" dotnet test --no-build "${filter[@]}"
 
-    # The integration tests start the Api as a child process.
+    # Entegrasyon testleri Api'yi alt süreç olarak başlatır.
     for pid in /proc/[0-9]*; do
         if grep -qsa 'PaySync\.Api\.dll' "$pid/cmdline"; then
             echo "error: Api process ${pid#/proc/} is still running after the tests" >&2
@@ -67,20 +66,20 @@ verify() {
 
 migrate() {
     build
-    # Reads PAYSYNC_MIGRATOR_CONNECTION and PGPASSWORD, so no secret is on the command line.
+    # PAYSYNC_MIGRATOR_CONNECTION ve PGPASSWORD okunur, komut satırında secret kalmaz.
     PGPASSWORD="$PGPASSWORD" "$work/efbundle"
 }
 
-# Replaces this shell with the Api, which gets the secrets back.
+# Bu shell'in yerine Api geçer; secret'lar yeniden yalnızca ona verilir.
 run_api() {
     dotnet publish src/PaySync.Api --nologo -m:1 -c Release -o "$work/app"
-    # appsettings.json is read from the working directory.
+    # appsettings.json çalışma dizininden okunur.
     cd "$work/app"
     export "${secrets[@]}"
     exec dotnet PaySync.Api.dll "$@"
 }
 
-# The host tree is mounted read-only, and its Windows bin/obj must not leak into this build.
+# Host ağacı salt okunur bağlanır; Windows bin/obj'u bu build'e sızmamalı.
 tar -C /src --exclude=bin --exclude=obj -cf - . | tar -C "$work" -xmf -
 cd "$work"
 

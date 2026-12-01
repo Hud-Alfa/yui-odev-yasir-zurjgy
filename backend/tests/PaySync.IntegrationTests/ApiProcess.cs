@@ -4,8 +4,8 @@ using System.Text.Json;
 
 namespace PaySync.IntegrationTests;
 
-// Runs the built Api as a child process on an OS-assigned port (port 0), so parallel
-// runs cannot collide. The real port is read from Kestrel's startup log.
+// Derlenmiş Api'yi OS'in verdiği portta (port 0) alt süreç olarak çalıştırır; paralel koşular çakışmaz.
+// Gerçek port Kestrel'in başlangıç logundan okunur.
 internal sealed class ApiProcess : IDisposable
 {
     private readonly Process _process;
@@ -22,13 +22,10 @@ internal sealed class ApiProcess : IDisposable
 
     public int Id => _process.Id;
 
-    /// <summary>Everything the Api has written to stdout and stderr so far.</summary>
     public string Output => string.Join(Environment.NewLine, _output);
 
-    /// <summary>
-    /// Waits until this many lines contain the text. The log is written asynchronously but in
-    /// order, so everything that was logged before the text is there once the text shows up.
-    /// </summary>
+    // Metni içeren satır sayısı count olana kadar bekler. Log asenkron ama sırayla yazılır;
+    // metin görününce öncesindeki her şey oradadır.
     public async Task WaitForLogAsync(string text, int count = 1)
     {
         var waited = Stopwatch.StartNew();
@@ -39,7 +36,6 @@ internal sealed class ApiProcess : IDisposable
         }
     }
 
-    /// <summary>Runs the Api until it exits by itself.</summary>
     public static Task<(int ExitCode, string Output)> RunToExitAsync(
         string? connectionString, string[] args, params (string Name, string? Value)[] settings)
     {
@@ -52,7 +48,6 @@ internal sealed class ApiProcess : IDisposable
         return ProcessRunner.RunAsync(info);
     }
 
-    /// <param name="settings">Environment variables; null removes one.</param>
     public static async Task<ApiProcess> StartAsync(
         string? connectionString,
         CancellationToken ct,
@@ -77,7 +72,6 @@ internal sealed class ApiProcess : IDisposable
                 contentRoot.TrySetResult(root);
             }
         };
-        // Keep draining stderr so a full pipe cannot block the child.
         process.ErrorDataReceived += (_, e) => output.Enqueue(e.Data ?? "");
         process.Exited += (_, _) =>
         {
@@ -94,7 +88,7 @@ internal sealed class ApiProcess : IDisposable
         {
             var address = await started.Task.WaitAsync(ct);
 
-            // Proves appsettings.json sits in the content root the Api actually uses.
+            // appsettings.json'un Api'nin gerçekten kullandığı content root'ta olduğunu kanıtlar.
             var actualRoot = await contentRoot.Task.WaitAsync(ct);
             var expectedRoot = info.WorkingDirectory;
             if (!Path.TrimEndingDirectorySeparator(actualRoot).Equals(expectedRoot, StringComparison.OrdinalIgnoreCase))
@@ -112,7 +106,6 @@ internal sealed class ApiProcess : IDisposable
         }
     }
 
-    // Log lines are JSON. Returns a value from the state of a message, or null.
     private static string? ReadLogState(string? line, string name)
     {
         if (line is null || !line.StartsWith('{'))
@@ -129,8 +122,8 @@ internal sealed class ApiProcess : IDisposable
                     ? value.GetString()
                     : null;
         }
-        // A killed Api can leave its last line unfinished. This runs in an event handler, where
-        // an exception would end the whole test run.
+        // Öldürülen Api son satırını yarım bırakabilir. Bu bir olay işleyicisinde çalışır;
+        // istisna bütün test koşusunu bitirirdi.
         catch (JsonException)
         {
             return null;
@@ -147,13 +140,12 @@ internal sealed class ApiProcess : IDisposable
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true,
-            // appsettings.json is resolved from the content root, which defaults to the cwd.
             WorkingDirectory = Path.GetDirectoryName(dll)!,
         };
         info.ArgumentList.Add(dll);
         info.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
         info.Environment["ASPNETCORE_ENVIRONMENT"] = environment;
-        // Logs the end of each request, which is how tests know that a request is over.
+        // Her isteğin sonunu loglar; testler isteğin bittiğini böyle anlar.
         info.Environment["Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics"] = "Information";
         info.Environment.Remove("ConnectionStrings__PaySync");
         if (connectionString is not null)
@@ -164,7 +156,7 @@ internal sealed class ApiProcess : IDisposable
         info.Environment["Jwt__SigningKey"] = TestJwt.Key;
         info.Environment["CodeKeys__Keys__k1"] = TestKeys.Code;
         info.Environment["PinKeys__Keys__k1"] = TestKeys.Pin;
-        // Nothing listens on port 1. Tests that need the emails set the port of an SmtpCatcher.
+        // 1. portta kimse dinlemez. E-posta isteyen testler SmtpCatcher'ın portunu verir.
         info.Environment["Smtp__Host"] = "127.0.0.1";
         info.Environment["Smtp__Port"] = "1";
         foreach (var (name, value) in settings)
@@ -179,8 +171,6 @@ internal sealed class ApiProcess : IDisposable
         return info;
     }
 
-    // The Api
-    // runs from its own output folder, same configuration and TFM as this test assembly.
     private static string ApiDllPath()
     {
         var output = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
@@ -198,9 +188,9 @@ internal sealed class ApiProcess : IDisposable
         return path;
     }
 
-    // Guards `dotnet test --no-build`: every src project must have an output dll at least as
-    // new as its sources. Checked per project because the Api dll is not rewritten when only
-    // a referenced project changes. Edits to Directory.*.props and .editorconfig are not seen.
+    // dotnet test --no-build'i korur: her src projesinin dll'i kaynaklarından en az o kadar yeni olmalı.
+    // Proje başına bakılır, çünkü yalnızca bağlı proje değişince Api dll'i yeniden yazılmaz.
+    // Directory.*.props ve .editorconfig değişiklikleri görülmez.
     private static void AssertOutputIsFresh(string src, string configuration, string framework)
     {
         foreach (var dir in Directory.GetDirectories(src))
@@ -244,7 +234,6 @@ internal sealed class ApiProcess : IDisposable
         }
         catch (InvalidOperationException)
         {
-            // Already gone.
             return;
         }
 

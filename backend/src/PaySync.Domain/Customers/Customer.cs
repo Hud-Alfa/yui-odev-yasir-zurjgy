@@ -14,7 +14,6 @@ public sealed class Customer
 
     public required CustomerStatus Status { get; set; }
 
-    /// <summary>Personal limit per transaction; null means there is no personal limit.</summary>
     public decimal? TransactionLimit { get; set; }
 
     public required DateTimeOffset CreatedAt { get; init; }

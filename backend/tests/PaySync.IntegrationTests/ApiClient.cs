@@ -55,7 +55,6 @@ internal static class ApiClient
     public static async Task<JsonElement> ReadJsonAsync(this HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
 
-    /// <summary>Checks the fields every error response has, and returns the body.</summary>
     public static async Task<JsonElement> AssertProblemAsync(
         this HttpResponseMessage response, HttpStatusCode status, string code)
     {

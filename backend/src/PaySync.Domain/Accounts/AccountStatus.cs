@@ -1,6 +1,6 @@
 namespace PaySync.Domain.Accounts;
 
-// Stored by name; the names must match the check constraint on accounts.status.
+// Adıyla saklanır; adlar accounts.status CHECK kısıtıyla eşleşmeli.
 public enum AccountStatus
 {
     Active,

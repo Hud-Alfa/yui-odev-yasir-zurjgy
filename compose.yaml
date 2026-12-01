@@ -1,8 +1,8 @@
-# Local development. Run ./new-dev-env.ps1 first, or copy .env.example to .env and fill it in.
-# Everything is published on 127.0.0.1 only.
+# Yerel geliştirme. Önce ./new-dev-env.ps1 çalıştırın ya da .env.example'ı .env olarak kopyalayıp doldurun.
+# Her şey yalnızca 127.0.0.1'de yayınlanır.
 name: paysync
 
-# Builds the sources in a temporary folder inside the container. See container.sh.
+# Kaynakları container içindeki geçici bir klasörde derler. Bkz. container.sh.
 x-sdk: &sdk
   image: mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
   user: "1654:1654"
@@ -17,13 +17,13 @@ x-sdk-environment: &sdk-environment
   HOME: /home/app
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
-  # No build server may outlive the build.
+  # Hiçbir build sunucusu build'den uzun yaşamamalı.
   MSBUILDDISABLENODEREUSE: "1"
   UseSharedCompilation: "false"
 
 x-app-database: &app-database
   ConnectionStrings__PaySync: Host=db;Database=paysync;Username=paysync_app
-  # Npgsql reads PGPASSWORD, so the password needs no connection string escaping.
+  # Npgsql PGPASSWORD'ü okur, parola için bağlantı dizesi kaçışı gerekmez.
   PGPASSWORD: ${PAYSYNC_APP_PASSWORD:?set it in .env}
 
 services:
@@ -33,25 +33,24 @@ services:
     environment:
       POSTGRES_DB: paysync
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
-      # The image trusts connections from inside the container unless told otherwise.
+      # İmaj, belirtilmedikçe container içinden gelen bağlantılara güvenir.
       POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
       PAYSYNC_MIGRATOR_PASSWORD: ${PAYSYNC_MIGRATOR_PASSWORD:?set it in .env}
       PAYSYNC_APP_PASSWORD: ${PAYSYNC_APP_PASSWORD:?set it in .env}
     ports:
       - "127.0.0.1:${PAYSYNC_DB_PORT:-5432}:5432"
     volumes:
-      # PostgreSQL 18 images keep their data in a versioned directory below this path.
+      # PostgreSQL 18 imajları verisini bu yolun altındaki sürümlü dizinde tutar.
       - db-data:/var/lib/postgresql
-      # Runs only when db-data is empty.
       - ./backend/db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      # TCP on purpose: the server that runs the init scripts listens on the Unix socket only.
+      # Bilerek TCP: init script'lerini çalıştıran sunucu yalnızca Unix soketini dinler.
       test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 5s
       timeout: 3s
       retries: 12
 
-  # Runs no migrations, so run the migrate job first. Restart it to build changed sources.
+  # Migration çalıştırmaz, önce migrate işini çalıştırın. Değişen kaynakları derlemek için yeniden başlatın.
   api:
     <<: *sdk
     command: ["bash", "/src/scripts/container.sh", "serve"]
@@ -75,21 +74,19 @@ services:
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health/ready"]
       interval: 10s
-      # The database check itself can take 3 seconds.
+      # Veritabanı kontrolünün kendisi 3 saniye sürebilir.
       timeout: 10s
       retries: 3
-      # Covers the build.
       start_period: 5m
       start_interval: 5s
 
-  # Catches every email and delivers none: relaying and forwarding stay off without their settings.
+  # Her e-postayı yakalar, hiçbirini iletmez: ayarları olmadan relay ve forward kapalı kalır.
   mailpit:
     image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
     user: "65534:65534"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    # Holds the mailbox, which is lost when the container stops.
     tmpfs:
       - /tmp:size=64m,mode=1777
     mem_limit: 128m
@@ -97,14 +94,12 @@ services:
       MP_DISABLE_VERSION_CHECK: "true"
       MP_SMTP_DISABLE_RDNS: "true"
       MP_BLOCK_REMOTE_CSS_AND_FONTS: "true"
-      # Keeps other sites from reading the emails through DNS rebinding.
+      # Başka sitelerin DNS rebinding ile e-postaları okumasını engeller.
       MP_ALLOWED_HOSTS: localhost
-    # Away from the database. The SMTP port is not published.
     networks: [mail]
     ports:
       - "127.0.0.1:${PAYSYNC_MAILPIT_PORT:-8025}:8025"
 
-  # One-off job: docker compose run --rm migrate
   migrate:
     <<: *sdk
     profiles: [tools]
@@ -117,7 +112,6 @@ services:
       PAYSYNC_MIGRATOR_CONNECTION: Host=db;Database=paysync;Username=paysync_migrator
       PGPASSWORD: ${PAYSYNC_MIGRATOR_PASSWORD:?set it in .env}
 
-  # One-off job, started by ./create-admin.ps1.
   create-admin:
     <<: *sdk
     profiles: [tools]
@@ -127,8 +121,8 @@ services:
         condition: service_healthy
     environment:
       <<: [*sdk-environment, *app-database]
-      # No value: taken from the environment as it is. The password is read from stdin, because
-      # Docker stores the environment of a container on disk.
+      # Değer yok: ortamdan olduğu gibi alınır. Parola stdin'den okunur,
+      # çünkü Docker container ortamını diske yazar.
       PAYSYNC_ADMIN_EMAIL:
 
 networks:

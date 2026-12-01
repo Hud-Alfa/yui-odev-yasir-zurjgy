@@ -3,11 +3,8 @@ using System.Net.Sockets;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>
-/// Forwards TCP connections to a server. Once frozen it keeps them open but passes no more
-/// data, like a server that hangs. It can also lose the answers to commits, so the client
-/// cannot know whether they worked.
-/// </summary>
+// TCP bağlantılarını bir sunucuya yönlendirir. Dondurulunca bağlantıları açık tutar ama veri geçirmez,
+// takılan sunucu gibi. Commit yanıtlarını da kaybedebilir; istemci işe yarayıp yaramadığını bilemez.
 internal sealed class FreezableProxy : IDisposable
 {
     private readonly CancellationTokenSource _stopped = new();
@@ -27,7 +24,6 @@ internal sealed class FreezableProxy : IDisposable
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
-    /// <summary>Completes when the frozen proxy first holds back data.</summary>
     public Task Stalled => _stalled.Task;
 
     public bool LosesCommitAnswers { get; init; }
@@ -59,12 +55,11 @@ internal sealed class FreezableProxy : IDisposable
             var committing = false;
             await Task.WhenAny(
                 PumpAsync(client.GetStream(), server.GetStream(), Request, ct),
-                // Ends the connection once the server has answered.
                 PumpAsync(server.GetStream(), client.GetStream(), _ => !committing, ct));
 
             bool Request(ReadOnlyMemory<byte> data)
             {
-                // With the end of the text, because transactions begin with READ COMMITTED.
+                // Metnin sonuyla: transaction'lar READ COMMITTED ile başlar.
                 committing = LosesCommitAnswers && data.Span.IndexOf("COMMIT\0"u8) >= 0;
                 return true;
             }

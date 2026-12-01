@@ -8,7 +8,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 {
     public void Configure(EntityTypeBuilder<Customer> builder)
     {
-        // COLLATE "C" keeps the regex ranges independent of the database locale.
+        // COLLATE "C" regex aralıklarını veritabanı locale'inden bağımsız tutar.
         builder.ToTable("customers", table =>
         {
             table.HasCheckConstraint("ck_customers_customer_number", """customer_number COLLATE "C" ~ '^[1-9][0-9]{9}$'""");
@@ -16,7 +16,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
             table.HasCheckConstraint("ck_customers_last_name", "btrim(last_name) <> ''");
             table.HasCheckConstraint("ck_customers_phone", """phone IS NULL OR phone COLLATE "C" ~ '^[+][1-9][0-9]{7,14}$'""");
             table.HasCheckConstraint("ck_customers_status", "status IN ('PendingApproval', 'Active', 'Rejected', 'Suspended')");
-            // PostgreSQL sorts NaN above every number, so a lower bound alone lets it through.
+            // PostgreSQL NaN'ı her sayının üstüne sıralar; tek başına alt sınır onu geçirir.
             table.HasCheckConstraint(
                 "ck_customers_transaction_limit",
                 "transaction_limit IS NULL OR (transaction_limit > 0 AND transaction_limit <> 'NaN'::numeric)");
@@ -36,7 +36,6 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.CreatedAt).HasColumnName("created_at");
         builder.Property(c => c.UpdatedAt).HasColumnName("updated_at");
 
-        // PostgreSQL system column, not part of the table definition.
         builder.Property<uint>("xmin").IsRowVersion();
     }
 }

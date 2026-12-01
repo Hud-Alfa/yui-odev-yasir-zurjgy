@@ -14,7 +14,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    // 31 bytes.
     [InlineData("c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMw==")]
     [InlineData("not-base64-but-longer-than-thirty-two-characters")]
     public async Task Api_refuses_to_start_without_a_strong_jwt_key(string? key)
@@ -33,7 +32,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [Theory]
     [InlineData("CodeKeys", null)]
     [InlineData("PinKeys", null)]
-    // 31 bytes.
     [InlineData("CodeKeys", "c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMw==")]
     [InlineData("PinKeys", "c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTEyMw==")]
     public async Task Api_refuses_to_start_without_a_strong_code_or_pin_key(string section, string? key)
@@ -65,7 +63,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [InlineData("Jwt__Issuer", "")]
     [InlineData("Jwt__Audience", "")]
     [InlineData("Limits__SystemMaxTransactionLimit", "0")]
-    // Means 50 here, not 50 thousand.
     [InlineData("Limits__SystemMaxTransactionLimit", "50.000")]
     [InlineData("Limits__SystemMaxTransactionLimit", "100000000000000000")]
     [InlineData("Limits__MaxOpenAccounts", "0")]
@@ -112,11 +109,10 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         await response.AssertProblemAsync(HttpStatusCode.TooManyRequests, "RATE_LIMITED");
         Assert.InRange(response.Headers.RetryAfter!.Delta!.Value, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(60));
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-        // Otherwise a browser could not read the error or Retry-After.
+        // Yoksa tarayıcı hatayı veya Retry-After'ı okuyamazdı.
         Assert.Equal([Origin], response.Headers.GetValues("Access-Control-Allow-Origin"));
         Assert.Equal(["2"], await db.QueryAsync(
             "SELECT count(*) FROM audit_logs WHERE entity_id IS NULL AND action = 'LoginFailed'"));
-        // Other endpoints do not share the limit.
         Assert.Equal(HttpStatusCode.NoContent, (await http.LogoutAsync(token)).StatusCode);
     }
 
@@ -161,7 +157,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [Theory]
     [InlineData("Host=127.0.0.1;Password=top-secret;top-secret-tail=1", HttpStatusCode.InternalServerError, "INTERNAL_ERROR")]
     [InlineData(null, HttpStatusCode.InternalServerError, "INTERNAL_ERROR")]
-    // Nothing listens on port 1.
     [InlineData(
         "Host=127.0.0.1;Port=1;Database=paysync;Username=paysync_app;Password=top-secret",
         HttpStatusCode.ServiceUnavailable, "TEMPORARILY_UNAVAILABLE")]
@@ -173,7 +168,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
 
         var login = await (await http.LoginAsync("a@example.test", "password-marker")).AssertProblemAsync(status, code);
         Assert.False(login.TryGetProperty("detail", out _));
-        // An unchecked session must not be let in.
         await (await http.LogoutAsync(TestJwt.Create(claims))).AssertProblemAsync(status, code);
 
         await api.WaitForLogAsync("Request failed", count: 2);
@@ -217,7 +211,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
 
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/scalar", Ct)).StatusCode);
         var page = await http.GetStringAsync("/scalar/", Ct);
-        // Everything that talks to Scalar or stores something in the browser is off.
         foreach (var setting in new[]
         {
             "\"persistAuth\":false", "\"persistSelectedClient\":false", "\"telemetry\":false",
@@ -230,7 +223,7 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
 
         Assert.DoesNotContain("proxyUrl", page);
         Assert.DoesNotContain("authentication", page);
-        // No CDN: every URL on the page is relative, and the script comes from the Api.
+        // CDN yok: sayfadaki her URL göreli, script Api'den gelir.
         Assert.DoesNotContain("://", page);
         Assert.Contains("<script src=\"scalar.js\">", page);
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/scalar/scalar.js", Ct)).StatusCode);
@@ -470,12 +463,10 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     {
         var document = await GetDocumentAsync();
 
-        // The method and the path, then the names of the query parameters.
         var parts = endpoint.Split(' ', '?');
         var operation = document.GetProperty("paths").GetProperty($"/api/v1/{parts[1]}").GetProperty(parts[0]);
         Assert.Equal(summary, operation.GetProperty("summary").GetString());
         Assert.Equal(needsToken, operation.TryGetProperty("security", out _));
-        // The only path parameter is the ID, and none of them takes an Idempotency-Key.
         Assert.Equal(
             [
                 .. parts[1].Contains("{id}") ? ["path id"] : Array.Empty<string>(),
@@ -533,7 +524,7 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
     [InlineData(
         "ProblemDetails", "code,status,title,traceId,type",
         "code:string", "remainingAttempts:integer", "status:integer", "title:string", "traceId:string", "type:string")]
-    // A 400 from the server itself has no errors, so the field is optional.
+    // Sunucunun kendi 400'ünde errors yok, bu yüzden alan isteğe bağlı.
     [InlineData(
         "ValidationProblemDetails", "code,status,title,traceId,type",
         "code:string", "errors:object", "status:integer", "title:string", "traceId:string", "type:string")]
@@ -566,7 +557,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         }
     }
 
-    // Always the same, so one Api is enough for all tests. They run one after the other.
     private static Task<JsonElement> GetDocumentAsync() => s_document ??= ReadDocumentAsync();
 
     private static async Task<JsonElement> ReadDocumentAsync()
@@ -580,7 +570,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
         .GetProperty("content").EnumerateObject()
         .Select(c => $"{c.Name} {DescribeType(c.Value.GetProperty("schema"))}"));
 
-    // Enums are references to their own schema.
     private static string DescribeType(JsonElement schema)
     {
         if (schema.TryGetProperty("items", out var items))
@@ -598,7 +587,6 @@ public sealed class ApiSettingsTests(AuthDatabase db) : IClassFixture<AuthDataba
             : string.Join('|', schema.GetProperty("oneOf").EnumerateArray().Select(DescribeType));
     }
 
-    // The description of an error starts with its code.
     private static string DescribeResponse(JsonProperty response)
     {
         var content = response.Value.TryGetProperty("content", out _) ? $" {DescribeContent(response.Value)}" : "";

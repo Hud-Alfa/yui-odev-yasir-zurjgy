@@ -25,7 +25,7 @@ internal sealed class AccountService(
             return new AccountResult(null, ErrorCodes.NotFound);
         }
 
-        // The lock makes parallel requests for one customer count one after the other.
+        // Kilit, aynı müşterinin paralel isteklerini sırayla saydırır.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (await db.LockCustomerAsync(customerId, ct) is not { } customer)
         {
@@ -74,7 +74,7 @@ internal sealed class AccountService(
             return null;
         }
 
-        // System accounts belong to no customer, so they are never found.
+        // Sistem hesapları hiçbir müşteriye ait değil; hiç bulunmazlar.
         return await db.Accounts.AsNoTracking()
             .Where(a => a.CustomerId == customerId && (status == null || a.Status == status))
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
@@ -115,10 +115,9 @@ internal sealed class AccountService(
         return new AccountResult(account, null);
     }
 
-    // The first digit is never 0: only system accounts start with it.
-    // shortcut: like customer numbers, two requests that draw the same one of 900 billion
-    // numbers before either commits end in a 500 for one of them. Retry the insert when
-    // thousands run at once.
+    // İlk hane asla 0 değildir: yalnızca sistem hesapları 0 ile başlar.
+    // shortcut: 900 milyarlık aralıktan aynı numarayı commit'ten önce çeken iki istekten biri 500 alır
+    // (müşteri numarası da böyle). Binlercesi aynı anda çalışırsa insert yeniden denenmeli.
     private async Task<string> CreateAccountNumberAsync(CancellationToken ct)
     {
         string number;

@@ -13,13 +13,13 @@ internal sealed class PaymentAuthorizationConfiguration : IEntityTypeConfigurati
         builder.ToTable("payment_authorizations", table =>
         {
             table.HasCheckConstraint("ck_payment_authorizations_type", "type IN ('Withdrawal', 'Transfer')");
-            // A check also passes on NULL, so every nullable column is tested explicitly.
+            // CHECK NULL'da da geçer, bu yüzden null olabilen her kolon ayrıca test edilir.
             table.HasCheckConstraint(
                 "ck_payment_authorizations_type_fields",
                 "(type = 'Withdrawal' AND destination_account_id IS NULL AND recipient_masked_name IS NULL)"
                 + " OR (type = 'Transfer' AND destination_account_id IS NOT NULL"
                 + " AND destination_account_id <> source_account_id AND recipient_masked_name IS NOT NULL)");
-            // NaN sorts above every number, so it needs its own test.
+            // NaN her sayıdan büyük sıralanır, ayrı testi gerekir.
             table.HasCheckConstraint("ck_payment_authorizations_amount", "amount > 0 AND amount <> 'NaN'::numeric");
             table.HasCheckConstraint("ck_payment_authorizations_currency", "currency = 'TRY'");
             table.HasCheckConstraint("ck_payment_authorizations_details_hash", "octet_length(details_hash) = 32");

@@ -3,9 +3,8 @@ using Npgsql;
 
 namespace PaySync.IntegrationTests;
 
-// The balance trigger runs at commit, so these tests commit as the app role. Each one creates
-// its own accounts and transaction. An entry reads "direction account amount", and a trailing
-// "wrong-version" swaps the version rule: set on the system account, NULL on a customer account.
+// Denge trigger'ı commit'te çalışır, bu yüzden testler app rolüyle commit eder; her biri kendi hesaplarını ve transaction'ını yaratır.
+// Kayıt "yön hesap tutar" biçimindedir; sondaki "wrong-version" sürüm kuralını tersine çevirir (sistem hesabında dolu, müşteri hesabında NULL).
 public class LedgerPostingTests(MigratedDatabase db) : IClassFixture<MigratedDatabase>
 {
     private static long s_accountNumber = 200_000_000_000;
@@ -38,20 +37,16 @@ public class LedgerPostingTests(MigratedDatabase db) : IClassFixture<MigratedDat
     }
 
     [Theory]
-    // Missing entries.
     [InlineData("Deposit", "Succeeded")]
     [InlineData("Withdrawal", "Succeeded")]
     [InlineData("Transfer", "Succeeded")]
     [InlineData("Transfer", "Succeeded", "Debit source 100.00")]
     [InlineData("Transfer", "Succeeded", "Credit destination 100.00")]
-    // Entries of a transaction that did not succeed.
     [InlineData("Transfer", "Pending", "Debit source 100.00", "Credit destination 100.00")]
     [InlineData("Transfer", "Failed", "Debit source 100.00", "Credit destination 100.00")]
-    // Amounts. The last pair is balanced but is not the amount of the transaction.
     [InlineData("Transfer", "Succeeded", "Debit source 99.99", "Credit destination 100.00")]
     [InlineData("Transfer", "Succeeded", "Debit source 100.00", "Credit destination 100.01")]
     [InlineData("Transfer", "Succeeded", "Debit source 99.99", "Credit destination 99.99")]
-    // The wrong account, or the same account on both sides.
     [InlineData("Deposit", "Succeeded", "Debit system 100.00", "Credit other 100.00")]
     [InlineData("Withdrawal", "Succeeded", "Debit other 100.00", "Credit system 100.00")]
     [InlineData("Transfer", "Succeeded", "Debit other 100.00", "Credit destination 100.00")]
@@ -61,17 +56,14 @@ public class LedgerPostingTests(MigratedDatabase db) : IClassFixture<MigratedDat
     [InlineData("Deposit", "Succeeded", "Debit system 100.00", "Credit system 100.00")]
     [InlineData("Transfer", "Succeeded", "Debit system 100.00", "Credit destination 100.00")]
     [InlineData("Transfer", "Succeeded", "Debit source 100.00", "Credit system 100.00")]
-    // A customer account in place of the system account. Without a version it would look like
-    // one, so only its kind gives it away.
+    // Sistem hesabının yerinde müşteri hesabı; sürümsüz olanı yalnızca hesap türü ele verir.
     [InlineData("Deposit", "Succeeded", "Debit other 100.00", "Credit destination 100.00")]
     [InlineData("Deposit", "Succeeded", "Debit other 100.00 wrong-version", "Credit destination 100.00")]
     [InlineData("Withdrawal", "Succeeded", "Debit source 100.00", "Credit other 100.00")]
     [InlineData("Withdrawal", "Succeeded", "Debit source 100.00", "Credit other 100.00 wrong-version")]
-    // Reversed directions.
     [InlineData("Deposit", "Succeeded", "Debit destination 100.00", "Credit system 100.00")]
     [InlineData("Withdrawal", "Succeeded", "Debit system 100.00", "Credit source 100.00")]
     [InlineData("Transfer", "Succeeded", "Debit destination 100.00", "Credit source 100.00")]
-    // Versions.
     [InlineData("Transfer", "Succeeded", "Debit source 100.00 wrong-version", "Credit destination 100.00")]
     [InlineData("Transfer", "Succeeded", "Debit source 100.00", "Credit destination 100.00 wrong-version")]
     [InlineData("Deposit", "Succeeded", "Debit system 100.00 wrong-version", "Credit destination 100.00")]
@@ -85,8 +77,7 @@ public class LedgerPostingTests(MigratedDatabase db) : IClassFixture<MigratedDat
         Assert.Equal("Pending 0", await StateAsync());
     }
 
-    // Nothing else stops a transaction from naming the system account. The entry looks either
-    // like a correct system entry or like a correct customer entry.
+    // İşlemin sistem hesabını göstermesini başka kural engellemez; kayıt, doğru sistem ya da müşteri kaydı gibi görünür.
     [Theory]
     [InlineData("Credit system 100.00")]
     [InlineData("Credit system 100.00 wrong-version")]
@@ -115,7 +106,6 @@ public class LedgerPostingTests(MigratedDatabase db) : IClassFixture<MigratedDat
         Assert.Equal($"{status} 0", await StateAsync());
     }
 
-    // Both directions are taken, so a succeeded transaction has no room for another entry.
     [Theory]
     [InlineData("Debit other 100.00")]
     [InlineData("Credit other 100.00")]
@@ -131,8 +121,8 @@ public class LedgerPostingTests(MigratedDatabase db) : IClassFixture<MigratedDat
             (error.SqlState, error.ConstraintName));
     }
 
-    // DatabaseRoleTests shows that the app role has no privilege for this. CASCADE keeps the
-    // foreign keys from rejecting a TRUNCATE first. The message names the table of the trigger.
+    // DatabaseRoleTests app rolünün buna yetkisi olmadığını gösterir. CASCADE foreign key'lerin TRUNCATE'i
+    // önce reddetmesini engeller. Mesaj trigger'ın tablosunu söyler.
     [Theory]
     [InlineData("UPDATE ledger_entries SET amount = 1", "reject_mutation", "ledger_entries")]
     [InlineData("DELETE FROM ledger_entries", "reject_mutation", "ledger_entries")]
@@ -161,7 +151,6 @@ public class LedgerPostingTests(MigratedDatabase db) : IClassFixture<MigratedDat
         await session.CommitAsync();
     }
 
-    /// <summary>Like TX1: consumes an authorization and commits the pending transaction.</summary>
     private async Task CommitPendingAsync(string type)
     {
         await using var session = await db.AsAppAsync();
@@ -192,7 +181,6 @@ public class LedgerPostingTests(MigratedDatabase db) : IClassFixture<MigratedDat
         await session.CommitAsync();
     }
 
-    /// <summary>Like TX2, but the caller commits. Every statement must succeed before that.</summary>
     private async Task<RolledBackSession> PostAsync(string status, params string[] entries)
     {
         var session = await db.AsAppAsync();

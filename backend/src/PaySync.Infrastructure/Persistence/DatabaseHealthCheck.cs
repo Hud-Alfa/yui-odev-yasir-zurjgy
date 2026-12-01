@@ -16,18 +16,16 @@ internal sealed partial class DatabaseHealthCheck(IConfiguration configuration, 
     {
         try
         {
-            // Npgsql can outlast its own timeouts and the token: on a hung server it also waits
-            // for the connection it opens to cancel the query. An abandoned ping is harmless,
-            // it shares nothing and is bounded by the settings below.
+            // Npgsql kendi zaman aşımlarını ve token'ı aşabilir: takılan sunucuda sorgu iptali için açtığı
+            // bağlantıyı da bekler. Terk edilen ping zararsız; hiçbir şey paylaşmaz ve aşağıdaki ayarlarla sınırlı.
             await PingAsync(configuration.GetConnectionString("PaySync")).WaitAsync(Limit, cancellationToken);
             return HealthCheckResult.Healthy();
         }
-        // A caller that gave up says nothing about the database. Any other exception must stop
-        // here even then, because the health check service logs what it catches in full.
+        // Vazgeçen çağıran veritabanı hakkında bir şey söylemez. Başka her istisna yine de burada
+        // durmalı, çünkü health check servisi yakaladığını tam loglar.
         catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // Parser errors quote parts of the connection string, so neither the message nor
-            // the exception itself is logged or returned.
+            // Ayrıştırıcı hataları bağlantı dizesinin parçalarını alıntılar; ne mesaj ne istisna loglanır veya döndürülür.
             LogUnavailable(logger, e.GetType().Name, (e as DbException)?.SqlState);
             return HealthCheckResult.Unhealthy();
         }
@@ -35,8 +33,7 @@ internal sealed partial class DatabaseHealthCheck(IConfiguration configuration, 
 
     private static async Task PingAsync(string? connectionString)
     {
-        // Different settings mean a separate pool, so this public endpoint cannot use up the
-        // connections of the application.
+        // Farklı ayarlar ayrı havuz demek; bu herkese açık endpoint uygulamanın bağlantılarını tüketemez.
         var settings = new NpgsqlConnectionStringBuilder(connectionString)
         {
             Timeout = 2,

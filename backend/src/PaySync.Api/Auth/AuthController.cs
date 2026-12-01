@@ -15,8 +15,8 @@ namespace PaySync.Api.Auth;
 [ProblemResponse(StatusCodes.Status500InternalServerError, ErrorCodes.InternalError, "unexpected error.")]
 public sealed class AuthController(IAuthService auth, IRegistrationService registrations) : ControllerBase
 {
-    // Looking up an unknown email is faster than the rest, so both code endpoints take at
-    // least this long. It hides the difference unless the database is slower than that.
+    // Bilinmeyen e-postayı aramak diğerinden hızlı; bu yüzden iki kod endpoint'i de en az bu kadar sürer.
+    // Veritabanı bundan yavaşsa farkı gizleyemez.
     private static readonly TimeSpan MinCodeResponseTime = TimeSpan.FromMilliseconds(300);
 
     [HttpPost("login")]
@@ -50,7 +50,7 @@ public sealed class AuthController(IAuthService auth, IRegistrationService regis
                 result.Error!);
     }
 
-    // MVC reads a form body even though logout does not use one, hence the 400.
+    // MVC, logout kullanmasa da form gövdesini okur; 400 bu yüzden.
     [HttpPost("logout")]
     [EndpointSummary("End the current session")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -121,7 +121,6 @@ public sealed class AuthController(IAuthService auth, IRegistrationService regis
 
 public sealed class LoginRequest
 {
-    /// <summary>Limits the work an unauthenticated caller can ask for.</summary>
     public const int MaxPasswordLength = 128;
 
     [Required]

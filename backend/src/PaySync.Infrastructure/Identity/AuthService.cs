@@ -27,7 +27,7 @@ internal sealed class AuthService(
         var candidate = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail);
         if (candidate is null)
         {
-            // Costs about as much as checking a real password, so the time says less about the email.
+            // Gerçek parola kontrolü kadar sürer; böylece süre e-posta hakkında az şey söyler.
             hasher.HashPassword(null!, password);
             db.AuditLogs.Add(AuditLog.Create(AuditActions.LoginFailed, time.GetDatabaseNow(), origin));
             await db.SaveChangesAsync();
@@ -49,7 +49,7 @@ internal sealed class AuthService(
                 ct);
         if (closed == 0)
         {
-            // Another request closed it after this one was authenticated, and wrote the audit record.
+            // Başka bir istek, bu doğrulandıktan sonra kapattı ve audit kaydını yazdı.
             return;
         }
 
@@ -153,7 +153,7 @@ internal sealed class AuthService(
         return new LoginResult(session, error);
     }
 
-    // For use after the right password only: it reveals the state of the customer.
+    // Yalnızca doğru paroladan sonra kullanın: müşterinin durumunu açığa çıkarır.
     private async Task<string?> FindCustomerErrorAsync(User user, CancellationToken ct)
     {
         if (user.Role == UserRole.Admin)

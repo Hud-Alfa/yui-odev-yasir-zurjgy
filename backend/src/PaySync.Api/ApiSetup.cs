@@ -7,7 +7,6 @@ using PaySync.Infrastructure;
 
 namespace PaySync.Api;
 
-/// <summary>Services and pipeline of the Api. Public so that the tests can host them as they are.</summary>
 public static class ApiSetup
 {
     private const long MaxRequestBodyBytes = 64 * 1024;
@@ -21,8 +20,8 @@ public static class ApiSetup
             options.UseUtcTimestamp = true;
             options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
         });
-        // It logs the whole exception when the session check fails, and then rethrows it to
-        // ApiExceptionHandler, which leaves out the message.
+        // Oturum kontrolü başarısız olunca tüm istisnayı loglar ve ApiExceptionHandler'a yeniden fırlatır;
+        // o mesajı yanıta koymaz.
         builder.Logging.AddFilter("Microsoft.AspNetCore.Authentication.JwtBearer", LogLevel.None);
         builder.WebHost.ConfigureKestrel(options =>
         {
@@ -36,11 +35,11 @@ public static class ApiSetup
         builder.Services.AddExactCors();
         builder.Services.AddApiDocs();
         builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-        // UseExceptionHandler needs it as a fallback; ApiProblem writes the responses.
+        // UseExceptionHandler yedek olarak ister; yanıtları ApiProblem yazar.
         builder.Services.AddProblemDetails();
         var enums = new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false);
-        // The OpenAPI document is built with these options, the responses with those below.
-        // By default numbers are also read from strings, and the document would say so.
+        // OpenAPI belgesi bu ayarlarla, yanıtlar aşağıdakilerle üretilir.
+        // Varsayılan olarak sayılar string'den de okunur ve belge bunu yansıtırdı.
         builder.Services.ConfigureHttpJsonOptions(options =>
         {
             options.SerializerOptions.Converters.Add(enums);
@@ -65,7 +64,7 @@ public static class ApiSetup
 
     public static void UseApi(this WebApplication app)
     {
-        // First, so its callback runs last and covers error responses too.
+        // En başta; geri çağrısı en son çalışır ve hata yanıtlarını da kapsar.
         app.Use((context, next) =>
         {
             if (context.Request.Path.StartsWithSegments("/api"))
@@ -86,10 +85,10 @@ public static class ApiSetup
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
-        // After authorization, so the per-user limit always has a user.
+        // Yetkilendirmeden sonra; kullanıcı başına limit hep bir kullanıcı bulur.
         app.UseRateLimiter();
 
-        // No registered checks run here: liveness must not touch the database.
+        // Kayıtlı kontrol çalışmaz: liveness veritabanına dokunmamalı.
         app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
         app.MapHealthChecks("/health/ready");
         app.MapControllers().RequireAuthorization();

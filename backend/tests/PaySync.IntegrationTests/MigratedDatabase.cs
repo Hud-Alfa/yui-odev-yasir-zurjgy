@@ -2,10 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>
-/// A migrated database with one customer, account, user, session and audit record, shared by the tests of a class.
-/// Tests run inside transactions that are rolled back, so they do not affect each other.
-/// </summary>
 public sealed class MigratedDatabase : IAsyncLifetime
 {
     public const string CustomerId = "019acf00-0000-7000-8000-0000000000c1";

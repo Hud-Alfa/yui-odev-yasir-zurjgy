@@ -6,7 +6,6 @@ using Scalar.AspNetCore;
 
 namespace PaySync.Api.Common;
 
-/// <summary>The OpenAPI document and its Scalar page. Mapped in Development only.</summary>
 internal static class ApiDocs
 {
     private const string Scheme = "Bearer";
@@ -30,7 +29,7 @@ internal static class ApiDocs
         });
         options.AddOperationTransformer((operation, context, _) =>
         {
-            // UseApi protects every controller, so only [AllowAnonymous] makes an operation public.
+            // UseApi her controller'ı korur; yalnızca [AllowAnonymous] bir işlemi herkese açık yapar.
             if (!context.Description.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any())
             {
                 operation.Security =
@@ -48,7 +47,7 @@ internal static class ApiDocs
         {
             if (context.JsonTypeInfo.Type.IsAssignableTo(typeof(ProblemDetails)))
             {
-                // ApiProblem always sends these fields, and never detail or instance.
+                // ApiProblem bu alanları hep gönderir, detail ve instance'ı hiç.
                 var properties = schema.Properties!;
                 properties.Remove("detail");
                 properties.Remove("instance");
@@ -78,8 +77,8 @@ internal static class ApiDocs
     public static void MapApiDocs(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapOpenApi();
-        // Scalar talks to its own services by default or on a click. All of it is off, and the
-        // script comes from the package instead of a CDN.
+        // Scalar varsayılan olarak ya da tıklamayla kendi servislerine bağlanır. Hepsi kapalı;
+        // script CDN yerine paketten gelir.
         endpoints.MapScalarApiReference(options =>
         {
             options.PersistentAuthentication = false;

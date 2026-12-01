@@ -6,9 +6,9 @@ namespace PaySync.Infrastructure.Customers;
 
 internal static class CustomerLock
 {
-    /// <summary>The context must not track the customer yet, or it would return the older values.</summary>
+    /// <summary>Context müşteriyi henüz izlememeli, yoksa eski değerleri döndürür.</summary>
     public static async Task<Customer?> LockCustomerAsync(this PaySyncDbContext db, Guid id, CancellationToken ct) =>
-        // "*" leaves out system columns such as xmin.
+        // "*" xmin gibi sistem kolonlarını almaz.
         (await db.Customers
             .FromSql($"SELECT *, xmin FROM customers WHERE id = {id} FOR NO KEY UPDATE")
             .ToListAsync(ct)).SingleOrDefault();

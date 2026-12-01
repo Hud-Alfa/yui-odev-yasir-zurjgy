@@ -10,7 +10,7 @@ internal sealed class CorsSettings : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        // Anything else either never matches a browser's Origin header or, like "*", matches all of them.
+        // Başka her şey ya tarayıcının Origin başlığıyla hiç eşleşmez ya da "*" gibi hepsiyle eşleşir.
         if (!AllowedOrigins.All(IsExactOrigin))
         {
             yield return new ValidationResult(

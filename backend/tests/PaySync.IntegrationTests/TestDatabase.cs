@@ -4,10 +4,6 @@ using PaySync.Infrastructure.Persistence;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>
-/// An empty database with a unique name and the same privileges as a real one; dropped on dispose.
-/// A missing connection variable is an error, so database tests fail instead of being skipped.
-/// </summary>
 internal sealed class TestDatabase : IAsyncDisposable
 {
     private readonly string _name = $"paysync_test_{Guid.NewGuid():N}";
@@ -52,16 +48,14 @@ internal sealed class TestDatabase : IAsyncDisposable
             throw new InvalidOperationException($"{variable} is not set; run the tests through test.ps1.");
         }
 
-        // Unpooled, so no idle connection outlives its database.
+        // Havuzsuz, hiçbir boşta bağlantı veritabanından uzun yaşamasın.
         return new NpgsqlConnectionStringBuilder(value) { Database = database, Pooling = false }.ConnectionString;
     }
 
-    /// <summary>Connects as paysync_migrator, the role that runs migrations.</summary>
     public PaySyncDbContext CreateMigratorContext() =>
         new(new DbContextOptionsBuilder<PaySyncDbContext>().UseNpgsql(MigratorConnection).Options);
 
-    // No test token: cleanup must also run when the test was cancelled. FORCE also closes
-    // connections that an Api process still holds.
+    // Test token'ı yok: test iptal edilince de temizlik çalışmalı. FORCE, bir Api sürecinin hâlâ tuttuğu bağlantıları da kapatır.
     public async ValueTask DisposeAsync() =>
         await ExecuteAsync(ServerConnection, $"DROP DATABASE IF EXISTS {_name} WITH (FORCE)", CancellationToken.None);
 

@@ -92,7 +92,7 @@ public sealed class OpenAccountRequest
 
 public sealed class AccountStatusRequest : ReasonRequest
 {
-    /// <summary>Active or Passive. Only a closure request can close an account.</summary>
+    /// <summary>Active veya Passive; hesabı yalnızca kapatma talebi kapatır.</summary>
     [Required]
     [DeniedValues(AccountStatus.Closed)]
     public AccountStatus? Status { get; init; }
@@ -107,7 +107,7 @@ public sealed record AccountResponse(
     DateTimeOffset CreatedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ClosedAt = null)
 {
-    // Only system accounts have no balance, and none of them gets here.
+    // Sistem hesaplarının bakiyesi yok ve buraya gelmezler.
     internal static AccountResponse From(Account account) => new(
         account.Id,
         account.AccountNumber,

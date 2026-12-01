@@ -26,7 +26,7 @@ internal sealed class PinService(
 
         await using var transaction = await db.Database.BeginTransactionAsync();
         var user = await db.LockUserAsync(userId, CancellationToken.None);
-        // Not locked: setting the PIN checks the status again.
+        // Kilitlenmez: PIN kurulurken durum yeniden kontrol edilir.
         if (!await db.Customers.AnyAsync(c => c.Id == user.CustomerId && c.Status == CustomerStatus.Active))
         {
             return new PinCodeResult(ErrorCodes.CustomerNotActive);
@@ -53,17 +53,16 @@ internal sealed class PinService(
             return error;
         }
 
-        // Slow, so it runs before the locks.
         var (hash, keyId) = pins.Hash(userId, pin);
 
-        // Lock order: code, PIN, customer.
+        // Kilit sırası: kod, PIN, müşteri.
         await using var transaction = await db.Database.BeginTransactionAsync();
         var check = await codes.CheckAsync(
             userId, VerificationPurpose.PinSetup, code, origin, actorUserId: userId);
         var credential = (await db.PinCredentials
             .FromSql($"SELECT * FROM pin_credentials WHERE user_id = {userId} FOR NO KEY UPDATE")
             .ToListAsync()).Single();
-        // Shared, so the customer cannot be suspended until this transaction ends.
+        // Paylaşımlı kilit; bu transaction bitene kadar müşteri askıya alınamaz.
         var status = (await db.Database
             .SqlQuery<string>($"SELECT status AS \"Value\" FROM customers WHERE id = {user.CustomerId} FOR SHARE")
             .ToListAsync()).Single();
@@ -95,7 +94,7 @@ internal sealed class PinService(
 
     private Task<User> FindUserAsync(Guid userId) => db.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
 
-    // Commits on its own, so a wrong password stays counted whatever happens next.
+    // Kendi başına commit eder; sonra ne olursa olsun yanlış parola sayılmış kalır.
     private async Task<string?> CheckPasswordAsync(User candidate, string password, RequestOrigin origin)
     {
         var matches = passwords.Matches(candidate, password);
@@ -108,7 +107,6 @@ internal sealed class PinService(
             await transaction.CommitAsync(CancellationToken.None);
             return counted;
         });
-        // The next transaction has to read the rows again.
         db.ChangeTracker.Clear();
         return result switch
         {

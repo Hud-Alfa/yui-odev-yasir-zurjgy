@@ -21,7 +21,7 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.Property(a => a.ActorUserId).HasColumnName("actor_user_id");
         builder.Property(a => a.Action).HasColumnName("action").HasMaxLength(60);
         builder.Property(a => a.EntityType).HasColumnName("entity_type").HasMaxLength(30);
-        // Points to different tables, so it cannot be a foreign key.
+        // Farklı tablolara işaret eder; foreign key olamaz.
         builder.Property(a => a.EntityId).HasColumnName("entity_id");
         builder.Property(a => a.Details).HasColumnName("details").HasColumnType("jsonb");
         builder.Property(a => a.TraceId).HasColumnName("trace_id").HasMaxLength(64);

@@ -13,8 +13,8 @@ public class PaymentHashTests
     private static readonly Guid s_source = new("019ACF00-0000-7000-8000-0000000000A1");
     private static readonly Guid s_destination = new("019ACF00-0000-7000-8000-0000000000B1");
 
-    // The expected values come from Python (hashlib and struct), not from this code. A change
-    // here would make every stored hash invalid.
+    // Beklenen değerler bu koddan değil Python'dan (hashlib ve struct) gelir.
+    // Burada bir değişiklik saklı her hash'i geçersiz kılar.
     [Theory]
     [InlineData(TransactionType.Transfer, "10.00", null, TransferHash)]
     [InlineData(
@@ -42,7 +42,6 @@ public class PaymentHashTests
         try
         {
             CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
-            // Makes sure that this culture would change the result.
             Assert.Equal("10,00", 10m.ToString("F2", CultureInfo.CurrentCulture));
 
             Assert.Equal(TransferHash, Hash(amount, null));

@@ -17,14 +17,14 @@ public sealed class JwtOptions : IValidatableObject
     [Range(1, 120)]
     public int LifetimeMinutes { get; set; } = 30;
 
-    /// <summary>Base64. A secret, so it comes from the environment and never from appsettings.json.</summary>
+    /// <summary>Base64. Secret olduğu için ortamdan gelir, appsettings.json'dan asla.</summary>
     public string SigningKey { get; set; } = "";
 
     public SymmetricSecurityKey CreateKey() => new(Convert.FromBase64String(SigningKey));
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        // The message must never contain the key.
+        // Mesaj anahtarı asla içermemeli.
         if (!Base64.IsValid(SigningKey, out var bytes) || bytes < MinKeyBytes)
         {
             yield return new ValidationResult(

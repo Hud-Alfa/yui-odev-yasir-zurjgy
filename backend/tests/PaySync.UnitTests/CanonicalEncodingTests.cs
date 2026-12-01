@@ -4,7 +4,7 @@ namespace PaySync.UnitTests;
 
 public class CanonicalEncodingTests
 {
-    // A change here would make every stored PIN and code hash useless.
+    // Burada bir değişiklik saklı her PIN ve kod hash'ini işe yaramaz yapar.
     [Fact]
     public void Encoding_never_changes()
     {

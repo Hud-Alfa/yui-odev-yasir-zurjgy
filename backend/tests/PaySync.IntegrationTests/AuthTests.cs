@@ -7,8 +7,6 @@ using PaySync.Domain.Customers;
 
 namespace PaySync.IntegrationTests;
 
-// Runs against the real Api process, connected as paysync_app. Logout accepts every role, so
-// it also shows which sessions are let in.
 public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTests.Fixture>
 {
     private readonly AuthDatabase _db = fixture.Database;
@@ -55,7 +53,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
             await _db.QueryAsync(
                 $"SELECT concat_ws(' ', revocation_reason, (revoked_at >= created_at)::text) FROM sessions WHERE id = '{sessionId}'"));
 
-        // The token itself has not expired, only its session is closed.
         var reuse = await _http.LogoutAsync(token);
         await reuse.AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
         AssertNoStore(reuse);
@@ -86,7 +83,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
     public async Task Failed_logins_look_the_same_and_are_audited_without_the_email()
     {
         var admin = await _db.AddAdminAsync();
-        // Without the right password, the state of the customer makes no difference.
         var customer = await _db.AddCustomerAsync(CustomerStatus.Rejected, emailConfirmed: false);
         (string Email, string Password, string? EntityId)[] attempts =
         [
@@ -104,7 +100,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
             Assert.Equal(
                 ["code", "status", "title", "traceId", "type"],
                 problem.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
-            // The trace ID leads from the response to the audit record.
             Assert.Equal(
                 [$"LoginFailed no-actor {entityId ?? "no-entity"} no-details"],
                 await _db.QueryAsync(
@@ -123,7 +118,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
     [InlineData("{}", "email,password")]
     [InlineData("""{"email":"a@example.test","password":""}""", "password")]
     [InlineData("""{"email":"a\u0000@example.test","password":"x"}""", "email")]
-    // .NET cannot normalize this character.
     [InlineData("""{"email":"a\ufffe@example.test","password":"x"}""", "email")]
     [InlineData("""{"email":"\ud800","password":"x"}""", "$.email,request")]
     [InlineData("""{"email":1,"password":"x"}""", "$.email,request")]
@@ -169,7 +163,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        // HttpClient would wait until it has sent the whole body.
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(_http.BaseAddress!.Host, _http.BaseAddress.Port, timeout.Token);
         await using var stream = tcp.GetStream();
@@ -197,13 +190,11 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
         var token = await _db.AddTokenAsync(await _db.AddAdminAsync());
         var large = new string('a', 65 * 1024);
 
-        // Not a 413: MVC turns every error while it reads a form into a 400.
+        // 413 değil: MVC form okurken oluşan her hatayı 400'e çevirir.
         await (await SendAsync(large, "application/x-www-form-urlencoded"))
             .AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
-        // The boundary is missing.
         await (await SendAsync("x", "multipart/form-data"))
             .AssertProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_FAILED");
-        // The session is still open, and any other body is ignored.
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(large, "application/json")).StatusCode);
 
         async Task<HttpResponseMessage> SendAsync(string body, string contentType)
@@ -272,9 +263,7 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
 
         await response.AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
         AssertNoStore(response);
-        // No hint about what was wrong with the token.
         Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
-        // The same claims work once nothing is wrong with them.
         Assert.Equal(HttpStatusCode.NoContent, (await _http.LogoutAsync(valid)).StatusCode);
     }
 
@@ -324,7 +313,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
                 .AssertProblemAsync(HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
         }
 
-        // The right password gets the same answer while the account is locked.
         await (await _http.LoginAsync(admin.Email!, AuthDatabase.Password))
             .AssertProblemAsync(HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
 
@@ -388,7 +376,7 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
             var login = _http.PostAsJsonAsync(
                 "/api/v1/auth/login", new { email = admin.Email, password = "wrong password" }, disconnect.Token);
             await blocker.WaitForBlockedAsync();
-            // Closes the socket. The wait gives the Api time to notice and to cancel its work.
+            // Soketi kapatır. Bekleme, Api'ye fark edip işini iptal etmesi için zaman verir.
             await disconnect.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => login);
             await Task.Delay(TimeSpan.FromSeconds(1), Ct);
@@ -421,7 +409,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
             await _db.ExecuteAsync("GRANT UPDATE (revoked_at, revocation_reason) ON sessions TO paysync_app");
         }
 
-        // Logged after everything else about the request.
         await fixture.Api.WaitForLogAsync("/api/v1/auth/logout - 500");
         Assert.DoesNotContain("permission denied", fixture.Api.Output);
     }
@@ -436,7 +423,6 @@ public sealed class AuthTests(AuthTests.Fixture fixture) : IClassFixture<AuthTes
         await _http.LoginAsync("unknown-marker@example.test", "wrong-password-marker");
         await _http.LogoutAsync(token[..^5]);
         await _http.LogoutAsync(token);
-        // Also covers a request that fails in the database.
         await _db.ExecuteAsync("REVOKE INSERT ON audit_logs FROM paysync_app");
         string traceId;
         try

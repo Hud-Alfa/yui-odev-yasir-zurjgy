@@ -11,7 +11,7 @@ public sealed class TokenIssuer(IOptions<JwtOptions> options)
 
     public TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(options.Value.LifetimeMinutes);
 
-    // Role and customer are left out on purpose: every request reads them from the database.
+    // Rol ve müşteri bilerek konmaz: her istek bunları veritabanından okur.
     public string Create(NewSession session) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
     {
         Issuer = options.Value.Issuer,

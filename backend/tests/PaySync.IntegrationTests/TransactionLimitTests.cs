@@ -22,7 +22,6 @@ public sealed class TransactionLimitTests(CodeFixture fixture) : IAsyncLifetime
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // Every test has a customer with a PIN and two wrong attempts.
     public async ValueTask InitializeAsync()
     {
         _customer = await _db.AddCustomerAsync(CustomerStatus.Active);
@@ -47,7 +46,6 @@ public sealed class TransactionLimitTests(CodeFixture fixture) : IAsyncLifetime
         Assert.Equal(["1250.50 0 open"], await ReadStateAsync());
         await AssertProfileAsync(_http, "1250.50", "50000.00", "1250.50");
 
-        // Raising it also needs the PIN. The system limit itself is allowed.
         await AssertErrorAsync(SetAsync(_http, "50000", WrongPin), "PIN_INCORRECT");
         Assert.Equal(["1250.50 1 open"], await ReadStateAsync());
         Assert.Equal(HttpStatusCode.OK, (await SetAsync(_http, "50000", Pin)).StatusCode);
@@ -164,7 +162,7 @@ public sealed class TransactionLimitTests(CodeFixture fixture) : IAsyncLifetime
     [InlineData(WrongPin)]
     public async Task Pin_with_an_unknown_key_is_not_counted(string pin)
     {
-        // The hash cannot even be read, so this fails with a 500 if the hash is checked first.
+        // Hash okunamaz bile; hash önce kontrol edilirse 500 verir.
         await _db.ExecuteAsync(
             $"UPDATE pin_credentials SET pin_key_id = 'lost', pin_hash = '!' WHERE user_id = '{_customer.Id}'");
 
@@ -190,7 +188,6 @@ public sealed class TransactionLimitTests(CodeFixture fixture) : IAsyncLifetime
         }
 
         await AssertErrorAsync(request, "CUSTOMER_NOT_ACTIVE");
-        // The PIN was right, so the count is reset all the same.
         Assert.Equal(["none 0 open"], await ReadStateAsync());
         Assert.Empty(await ReadAuditAsync());
     }
@@ -230,7 +227,7 @@ public sealed class TransactionLimitTests(CodeFixture fixture) : IAsyncLifetime
             message.Content = JsonContent.Create(new { amount = "10", pin });
             var request = _http.SendAsync(message, disconnect.Token);
             await blocker.WaitForBlockedAsync();
-            // Closes the socket. The wait gives the Api time to notice and to cancel its work.
+            // Soketi kapatır. Bekleme, Api'ye fark edip işini iptal etmesi için zaman verir.
             await disconnect.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
             await Task.Delay(TimeSpan.FromSeconds(1), Ct);
@@ -261,7 +258,6 @@ public sealed class TransactionLimitTests(CodeFixture fixture) : IAsyncLifetime
         await (await SetAsync(http, "10", pin))
             .AssertProblemAsync(HttpStatusCode.ServiceUnavailable, "TEMPORARILY_UNAVAILABLE");
 
-        // The database did commit, and only once.
         Assert.Equal([state], await ReadStateAsync());
         Assert.Equal([audit], await ReadAuditAsync());
     }
@@ -275,13 +271,11 @@ public sealed class TransactionLimitTests(CodeFixture fixture) : IAsyncLifetime
     private async Task AssertProfileAsync(HttpClient http, string personal, string systemMax, string effective)
     {
         var profile = await (await http.SendAsync(HttpMethod.Get, "/api/v1/me", _token)).ReadJsonAsync();
-        // Null is sent too.
         Assert.Equal(personal, profile.GetProperty("transactionLimit").GetString() ?? "null");
         Assert.Equal(systemMax, profile.GetProperty("systemMaxTransactionLimit").GetString());
         Assert.Equal(effective, profile.GetProperty("effectiveTransactionLimit").GetString());
     }
 
-    /// <summary>The personal limit, the wrong attempts and whether the PIN is locked.</summary>
     private Task<List<string>> ReadStateAsync() => _db.QueryAsync(
         $"""
         SELECT concat_ws(' ', coalesce(c.transaction_limit::text, 'none'), p.failed_attempts,

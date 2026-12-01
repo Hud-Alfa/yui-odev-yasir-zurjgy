@@ -50,10 +50,9 @@ internal sealed class RegistrationService(
         IdentityResult created;
         try
         {
-            // Also saves the customer.
             created = await users.CreateAsync(user, registration.Password);
         }
-        // Another request registered the same email after Identity looked for it.
+        // Identity aradıktan sonra başka bir istek aynı e-postayı kaydetti.
         catch (DbUpdateException e) when (e.InnerException is PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation,
@@ -65,13 +64,13 @@ internal sealed class RegistrationService(
 
         if (!created.Succeeded)
         {
-            // Identity checks the password first. The request was already validated, so a taken
-            // email is all that can be wrong with the user.
+            // Identity önce parolayı kontrol eder. İstek zaten doğrulandı; kullanıcıda yanlış olabilecek
+            // tek şey alınmış e-postadır.
             return new RegistrationResult(
                 null, [.. created.Errors.Select(e => e.Code).Where(c => c.StartsWith("Password", StringComparison.Ordinal))]);
         }
 
-        // The PIN endpoints lock this row, so it has to exist before the first PIN.
+        // PIN endpoint'leri bu satırı kilitler; ilk PIN'den önce var olmalı.
         db.PinCredentials.Add(new PinCredential { UserId = user.Id });
         db.AuditLogs.Add(AuditLog.Create(
             AuditActions.CustomerRegistered, now, origin, entity: (nameof(Customer), customer.Id)));
@@ -136,7 +135,6 @@ internal sealed class RegistrationService(
         emails.Enqueue(user.Email!, VerificationPurpose.EmailVerification, code, expiresAt);
     }
 
-    // Admins do not get codes.
     private Task<Guid?> FindUserIdAsync(string email, CancellationToken ct)
     {
         var normalizedEmail = users.NormalizeEmail(email);
@@ -146,9 +144,9 @@ internal sealed class RegistrationService(
             .SingleOrDefaultAsync(ct);
     }
 
-    // shortcut: two registrations that draw the same one of 9 billion numbers before either
-    // commits end in a 500 for one of them. The risk grows with the registrations that run at
-    // once, not with the stored customers. Retry the insert when thousands run at once.
+    // shortcut: 9 milyarlık aralıktan aynı numarayı commit'ten önce çeken iki kayıttan biri 500 alır.
+    // Risk saklı müşteri sayısıyla değil, aynı anda çalışan kayıtlarla büyür. Binlercesi aynı anda
+    // çalışırsa insert yeniden denenmeli.
     private async Task<string> CreateCustomerNumberAsync(CancellationToken ct)
     {
         string number;

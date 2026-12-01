@@ -1,5 +1,5 @@
--- Privileges for one PaySync database, run by a superuser while connected to it.
--- Plain SQL only: the integration tests run this file on every database they create.
+-- Tek bir PaySync veritabanı için yetkiler; superuser olarak o veritabanına bağlıyken çalışır.
+-- Yalnızca düz SQL: entegrasyon testleri bu dosyayı oluşturdukları her veritabanında çalıştırır.
 DO $$
 BEGIN
     EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());

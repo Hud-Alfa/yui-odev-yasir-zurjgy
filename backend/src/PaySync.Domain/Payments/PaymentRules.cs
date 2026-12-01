@@ -8,7 +8,6 @@ public static class PaymentRules
 
     public static bool IsValidAmount(decimal amount) => amount > 0 && Money.IsValid(amount);
 
-    /// <summary>The other side of a deposit or withdrawal is the system account, which is not named.</summary>
     public static bool AreValidAccounts(TransactionType type, Guid? sourceAccountId, Guid? destinationAccountId) =>
         type switch
         {
@@ -19,10 +18,8 @@ public static class PaymentRules
             _ => false,
         };
 
-    /// <summary>
-    /// Trims the description and applies NFC. Nothing left becomes null. Returns false if the
-    /// result is too long or the text is not valid UTF-16.
-    /// </summary>
+    // Açıklamayı kırpar ve NFC uygular; geriye bir şey kalmazsa null olur.
+    // Sonuç çok uzunsa veya metin geçerli UTF-16 değilse false döner.
     public static bool TryNormalizeDescription(string? description, out string? normalized)
     {
         normalized = null;
@@ -41,7 +38,7 @@ public static class PaymentRules
             return false;
         }
 
-        // Checked after NFC, which can make the text longer.
+        // NFC'den sonra kontrol edilir; NFC metni uzatabilir.
         if (text.Length > MaxDescriptionLength)
         {
             return false;

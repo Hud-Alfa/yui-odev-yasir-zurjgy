@@ -3,7 +3,6 @@ using Npgsql;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>Raw SQL in one transaction, which is rolled back on dispose unless it was committed.</summary>
 internal sealed class RolledBackSession : IAsyncDisposable
 {
     private readonly NpgsqlConnection _connection;
@@ -38,7 +37,6 @@ internal sealed class RolledBackSession : IAsyncDisposable
         return await command.ExecuteNonQueryAsync(Ct);
     }
 
-    /// <summary>Returns the first column of every row as text.</summary>
     public async Task<List<string>> QueryAsync(string sql)
     {
         await using var command = new NpgsqlCommand(sql, _connection, _transaction);
@@ -52,7 +50,6 @@ internal sealed class RolledBackSession : IAsyncDisposable
         return rows;
     }
 
-    /// <summary>Runs SQL that must fail. The savepoint keeps the session usable afterwards.</summary>
     public async Task<PostgresException> FailsAsync(string sql)
     {
         await ExecuteAsync("SAVEPOINT before_failure");
@@ -61,10 +58,9 @@ internal sealed class RolledBackSession : IAsyncDisposable
         return error;
     }
 
-    /// <summary>Runs the deferred triggers too, so it can fail.</summary>
+    /// <summary>Ertelenmiş trigger'ları da çalıştırır, bu yüzden başarısız olabilir.</summary>
     public Task CommitAsync() => _transaction.CommitAsync(Ct);
 
-    /// <summary>Waits until one other session waits for a lock of this one.</summary>
     public async Task WaitForBlockedAsync()
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);

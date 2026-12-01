@@ -18,10 +18,9 @@ internal sealed class RateLimitSettings
 
 internal static partial class RateLimits
 {
-    /// <summary>For anonymous endpoints: login, registration and the email code. They share one limit.</summary>
     public const string PerIp = "per-ip";
 
-    /// <summary>For the money and PIN endpoints. They must require authentication.</summary>
+    /// <summary>Para ve PIN endpoint'leri için; kimlik doğrulama şart.</summary>
     public const string PerUser = "per-user";
 
     public static void AddRateLimits(this IServiceCollection services)
@@ -39,7 +38,7 @@ internal static partial class RateLimits
                         Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
                 }
 
-                // The status code page writes the response body.
+                // Yanıt gövdesini status code page yazar.
                 LogRejected(
                     context.HttpContext.RequestServices.GetRequiredService<ILogger<RateLimitSettings>>(),
                     context.HttpContext.GetEndpoint()?.DisplayName);
@@ -58,7 +57,7 @@ internal static partial class RateLimits
             Window = TimeSpan.FromMinutes(1),
         });
 
-    // One IPv6 client usually owns a whole /64, so a single address would be no limit at all.
+    // Tek bir IPv6 istemci genelde /64'ün tamamına sahiptir; tek adres limit olmazdı.
     private static string GetNetwork(HttpContext context)
     {
         var ip = context.GetOrigin().ClientIp;

@@ -1,6 +1,6 @@
 namespace PaySync.Domain.Customers;
 
-// Stored by name; the names must match the check constraint on customers.status.
+// Adıyla saklanır; adlar customers.status CHECK kısıtıyla eşleşmeli.
 public enum CustomerStatus
 {
     PendingApproval,

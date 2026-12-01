@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace PaySync.Api.Common;
 
-/// <summary>Documents an error response. Its description starts with the error code.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
 internal sealed class ProblemResponseAttribute : ProducesResponseTypeAttribute
 {

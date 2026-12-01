@@ -4,7 +4,6 @@ using PaySync.Domain.Customers;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>The rules that the customer and account endpoints share.</summary>
 [Collection(CustomerTestGroup.Name)]
 public sealed class AccessTests(CodeFixture fixture)
 {
@@ -36,7 +35,6 @@ public sealed class AccessTests(CodeFixture fixture)
         await AssertAsync(null, owner.CustomerId, account, HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
         if (adminOnly)
         {
-            // Not even for the owner.
             await AssertAsync(
                 await _db.AddTokenAsync(owner), owner.CustomerId, account, HttpStatusCode.Forbidden, "FORBIDDEN");
         }
@@ -100,7 +98,6 @@ public sealed class AccessTests(CodeFixture fixture)
     {
         var admin = await _db.AddTokenAsync(await _db.AddAdminAsync());
 
-        // The ID does not exist, so a request that is not rejected gets a 404.
         var response = await _http.SendAsync(
             new HttpMethod(method), $"/api/v1/{path.Replace("{id}", $"{Guid.NewGuid()}")}", admin,
             body is null ? null : JsonSerializer.Deserialize<JsonElement>(body));

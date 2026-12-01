@@ -1,6 +1,5 @@
 namespace PaySync.IntegrationTests;
 
-/// <summary>A database, an Api that sends its codes to <see cref="Emails"/>, and a client for it.</summary>
 public sealed class CodeFixture : IAsyncLifetime
 {
     private ApiProcess? _api;
@@ -28,7 +27,6 @@ public sealed class CodeFixture : IAsyncLifetime
         await Database.DisposeAsync();
     }
 
-    /// <summary>Moves the codes of a user into the past, so a test does not have to wait.</summary>
     internal Task AgeCodesAsync(Guid userId, string interval) => Database.ExecuteAsync(
         $"""
         UPDATE verification_codes
@@ -36,7 +34,6 @@ public sealed class CodeFixture : IAsyncLifetime
         WHERE user_id = '{userId}'
         """);
 
-    /// <summary>One line per code, oldest first: the failed attempts and the state of the code.</summary>
     internal Task<List<string>> ReadCodesAsync(Guid userId) => Database.QueryAsync(
         $"""
         SELECT failed_attempts || CASE WHEN consumed_at IS NOT NULL THEN ' used'
@@ -44,14 +41,9 @@ public sealed class CodeFixture : IAsyncLifetime
         FROM verification_codes WHERE user_id = '{userId}' ORDER BY created_at
         """);
 
-    /// <summary>A code that is certainly wrong.</summary>
     internal static string Wrong(string code) => code == "000000" ? "000001" : "000000";
 }
 
-/// <summary>
-/// Classes that share one fixture. They run one after the other, because an Api for each of
-/// them at the same time needs too much memory.
-/// </summary>
 [CollectionDefinition(Name)]
 public sealed class CustomerTestGroup : ICollectionFixture<CodeFixture>
 {

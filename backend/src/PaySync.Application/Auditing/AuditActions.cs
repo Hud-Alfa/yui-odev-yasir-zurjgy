@@ -1,6 +1,5 @@
 namespace PaySync.Application.Auditing;
 
-/// <summary>Values of <c>audit_logs.action</c>.</summary>
 public static class AuditActions
 {
     public const string AdminCreated = "AdminCreated";

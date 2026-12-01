@@ -12,11 +12,10 @@ public sealed class LedgerEntry
 
     public required decimal Amount { get; init; }
 
-    /// <summary>Null on system accounts, like <see cref="AccountVersion"/>.</summary>
     public decimal? BalanceAfter { get; init; }
 
     public long? AccountVersion { get; init; }
 
-    /// <summary>Never goes back within an account.</summary>
+    /// <summary>Bir hesapta asla geriye gitmez.</summary>
     public required DateTimeOffset PostedAt { get; init; }
 }

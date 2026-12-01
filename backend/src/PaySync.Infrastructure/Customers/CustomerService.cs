@@ -34,7 +34,6 @@ internal sealed class CustomerService(
         r.Customer.CreatedAt,
         EF.Property<uint>(r.Customer, Version));
 
-    // Registration gives every customer exactly one user.
     private IQueryable<Row> Rows =>
         from customer in db.Customers
         join user in db.Users on customer.Id equals user.CustomerId
@@ -72,7 +71,6 @@ internal sealed class CustomerService(
         rows = filter.OldestFirst
             ? rows.OrderBy(r => r.Customer.CreatedAt).ThenBy(r => r.Customer.Id)
             : rows.OrderByDescending(r => r.Customer.CreatedAt).ThenByDescending(r => r.Customer.Id);
-        // One more than fits, to see whether there is a next page.
         var found = await rows
             .Skip((page - 1) * pageSize).Take(pageSize + 1).Select(ToProfile).ToListAsync(ct);
         return new CustomerPage([.. found.Take(pageSize)], page, pageSize, found.Count > pageSize);
@@ -105,7 +103,7 @@ internal sealed class CustomerService(
         customer.FirstName = update.FirstName.Trim();
         customer.LastName = update.LastName.Trim();
         customer.Phone = update.Phone;
-        // Before UpdatedAt, which always changes. Only the names, because the values are personal data.
+        // UpdatedAt'ten önce, o her zaman değişir. Yalnızca adlar alınır, çünkü değerler kişisel veri.
         var changedFields = db.Entry(customer).Properties
             .Where(p => p.IsModified)
             .Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Metadata.Name))
@@ -121,7 +119,7 @@ internal sealed class CustomerService(
         }
 
         await db.SaveChangesAsync(ct);
-        // Before the commit, so the answer cannot contain a later update.
+        // Commit'ten önce, böylece yanıt sonraki bir güncellemeyi içermez.
         var profile = await FindAsync(id, scope, ct);
         await transaction.CommitAsync(ct);
         return new CustomerResult(profile, null);
@@ -147,7 +145,7 @@ internal sealed class CustomerService(
             return new CustomerResult(null, ErrorCodes.InvalidStateTransition);
         }
 
-        // The user is not locked: a verified email stays verified.
+        // Kullanıcı kilitlenmez: doğrulanmış e-posta doğrulanmış kalır.
         if (oldStatus == CustomerStatus.PendingApproval
             && newStatus == CustomerStatus.Active
             && !await db.Users.AnyAsync(u => u.CustomerId == id && u.EmailConfirmed, ct))
@@ -176,7 +174,7 @@ internal sealed class CustomerService(
             return new TransactionLimitResult(null, ErrorCodes.ValidationFailed);
         }
 
-        // Lock order: PIN, customer.
+        // Kilit sırası: PIN, müşteri.
         await using var transaction = await db.Database.BeginTransactionAsync();
         var (error, remainingAttempts) = await pins.CheckAsync(transaction, userId, pin, origin);
         if (error is not null)
@@ -196,7 +194,7 @@ internal sealed class CustomerService(
             customer.UpdatedAt = now;
         }
 
-        // Even without a new limit: the right PIN has reset the count.
+        // Yeni limit olmasa da: doğru PIN sayacı sıfırladı.
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return isActive
@@ -204,7 +202,7 @@ internal sealed class CustomerService(
             : new TransactionLimitResult(null, ErrorCodes.CustomerNotActive);
     }
 
-    // EF can filter and sort by these properties, but not by those of a positional record.
+    // EF bu özelliklerle filtreler ve sıralar; konumsal record'un özellikleriyle yapamaz.
     private sealed class Row
     {
         public required Customer Customer { get; init; }

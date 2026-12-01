@@ -7,7 +7,6 @@ using PaySync.Infrastructure.Identity;
 
 namespace PaySync.IntegrationTests;
 
-// The Api runs as paysync_app. The customers are added directly, because approval is not tested here.
 public sealed class PinTests(CodeFixture fixture) : IClassFixture<CodeFixture>
 {
     private const string Pin = "482915";
@@ -29,11 +28,9 @@ public sealed class PinTests(CodeFixture fixture) : IClassFixture<CodeFixture>
         Assert.Equal("Set", await ReadPinStatusAsync(token));
         Assert.Equal(["0 used"], await fixture.ReadCodesAsync(customer.Id));
         await AssertHashAsync(customer.Id, Pin);
-        // A used code does not work again.
         await AssertNotSetAsync(_http.SetPinAsync(token, code, "591827"), "VERIFICATION_CODE_INVALID");
         await AssertHashAsync(customer.Id, Pin);
 
-        // Recovery replaces the PIN, so it also works after its key was lost.
         await _db.ExecuteAsync(
             $"""
             UPDATE pin_credentials SET failed_attempts = 5, locked_at = now(), pin_key_id = 'lost',
@@ -65,13 +62,11 @@ public sealed class PinTests(CodeFixture fixture) : IClassFixture<CodeFixture>
         var (customer, token) = await AddCustomerAsync();
         await AssertNotSetAsync(_http.RequestPinCodeAsync(token, "wrong password"), "PASSWORD_INCORRECT");
         Assert.Empty(await fixture.ReadCodesAsync(customer.Id));
-        // Without any code, then with a wrong one.
         await AssertNotSetAsync(_http.SetPinAsync(token, "123456", Pin), "VERIFICATION_CODE_INVALID");
         var code = await RequestCodeAsync(customer, token);
         await AssertNotSetAsync(_http.SetPinAsync(token, CodeFixture.Wrong(code), Pin), "VERIFICATION_CODE_INVALID");
         Assert.Equal(["1 current"], await fixture.ReadCodesAsync(customer.Id));
 
-        // Wrong passwords never reach the code, and the fifth locks the password.
         for (var i = 0; i < 4; i++)
         {
             await AssertNotSetAsync(_http.SetPinAsync(token, code, Pin, "wrong password"), "PASSWORD_INCORRECT");
@@ -132,7 +127,6 @@ public sealed class PinTests(CodeFixture fixture) : IClassFixture<CodeFixture>
             await RequestCodeAsync(customer, token);
         }
 
-        // Five codes in the last five minutes: the first one counts for almost an hour.
         await fixture.AgeCodesAsync(customer.Id, "61 seconds");
         await AssertLimitedAsync(50 * 60, 55 * 60);
         Assert.Equal(5, (await fixture.ReadCodesAsync(customer.Id)).Count);
@@ -151,7 +145,6 @@ public sealed class PinTests(CodeFixture fixture) : IClassFixture<CodeFixture>
         var (customer, token) = await AddCustomerAsync();
         var code = await RequestCodeAsync(customer, token);
         await fixture.AgeCodesAsync(customer.Id, "2 minutes");
-        // Nine expired codes, used or invalidated, from 14 to 22 hours ago.
         await _db.ExecuteAsync(
             $"""
             INSERT INTO verification_codes
@@ -166,7 +159,6 @@ public sealed class PinTests(CodeFixture fixture) : IClassFixture<CodeFixture>
         var response = await _http.RequestPinCodeAsync(token);
 
         await response.AssertProblemAsync(HttpStatusCode.TooManyRequests, "RATE_LIMITED");
-        // The oldest code leaves the window in two hours.
         Assert.InRange(response.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 115 * 60, 120 * 60);
         Assert.Equal(before, await fixture.ReadCodesAsync(customer.Id));
         Assert.Equal(HttpStatusCode.NoContent, (await _http.SetPinAsync(token, code, Pin)).StatusCode);
@@ -261,7 +253,6 @@ public sealed class PinTests(CodeFixture fixture) : IClassFixture<CodeFixture>
     private static async Task AssertNotSetAsync(Task<HttpResponseMessage> request, string code) =>
         await (await request).AssertProblemAsync(HttpStatusCode.UnprocessableEntity, code);
 
-    // PBKDF2-HMAC-SHA512 with 220,000 iterations over the Base64 of the HMAC, computed without Identity.
     private async Task AssertHashAsync(Guid userId, string pin)
     {
         var row = await _db.QueryAsync(

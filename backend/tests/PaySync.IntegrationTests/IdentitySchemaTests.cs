@@ -2,8 +2,6 @@ using Npgsql;
 
 namespace PaySync.IntegrationTests;
 
-// Raw SQL as the table owner, like SchemaConstraintTests. A check passes on NULL, so every
-// branch that mixes NULL and values is tried.
 public class IdentitySchemaTests(MigratedDatabase db) : IClassFixture<MigratedDatabase>
 {
     private const string Now = "now()";
@@ -83,7 +81,6 @@ public class IdentitySchemaTests(MigratedDatabase db) : IClassFixture<MigratedDa
     public async Task User_role_rejects(string role, string customerId)
     {
         await using var session = await db.AsMigratorAsync();
-        // Frees the customer, so the unique index cannot be what rejects the row.
         await session.ExecuteAsync("UPDATE users SET role = 'Admin', customer_id = NULL");
 
         var error = await session.FailsAsync(Rows.NewAdmin(("role", role), ("customer_id", customerId)));

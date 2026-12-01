@@ -1,6 +1,5 @@
 namespace PaySync.Infrastructure.Identity;
 
-/// <summary>Server side of one JWT; <see cref="Id"/> is its <c>sid</c> claim.</summary>
 public sealed class Session
 {
     public const string LogoutReason = "Logout";

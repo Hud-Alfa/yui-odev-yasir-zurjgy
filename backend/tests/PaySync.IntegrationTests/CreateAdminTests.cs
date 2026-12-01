@@ -65,7 +65,7 @@ public sealed class CreateAdminTests(AuthDatabase db) : IClassFixture<AuthDataba
         var result = await ApiProcess.RunToExitAsync(
             connection ?? db.AppConnection,
             ["create-admin"],
-            // The command signs no tokens, so it must work without the key.
+            // Komut token imzalamaz, anahtarsız çalışmalı.
             ("Jwt__SigningKey", null),
             ("PAYSYNC_ADMIN_EMAIL", email),
             ("PAYSYNC_ADMIN_PASSWORD", password));

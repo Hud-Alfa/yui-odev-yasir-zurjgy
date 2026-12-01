@@ -11,7 +11,6 @@ using PaySync.Infrastructure.Identity;
 
 namespace PaySync.IntegrationTests;
 
-// Registration, the emailed code and what both mean for login. The Api runs as paysync_app.
 public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeFixture>
 {
     private readonly AuthDatabase _db = fixture.Database;
@@ -46,14 +45,12 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
                 WHERE u.id = '{user}' AND c.id = '{customerId}'
                 """));
 
-        // The registered address only, and the code only in the body of the email.
         var message = await _emails.TakeAsync(email);
         Assert.Equal([$"<{email}>"], message.Recipients);
         Assert.Contains("\nSubject: PaySync: verify your email address", "\n" + message.Headers);
         Assert.DoesNotContain(message.Code, message.Headers.Split('\n').Single(h => h.StartsWith("Subject:", StringComparison.Ordinal)));
         await AssertHashAsync(user, "EmailVerification", message.Code);
 
-        // The missing verification comes before the status, and neither shows without the password.
         await SetStatusAsync(customerId, CustomerStatus.Rejected);
         await AssertLoginAsync(email, HttpStatusCode.Forbidden, "EMAIL_NOT_VERIFIED");
         await (await _http.LoginAsync(email, "wrong password"))
@@ -152,13 +149,11 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
 
         await fixture.AgeCodesAsync(user, "10 minutes");
         answers.Add(await VerifyAsync(email, code));
-        // An expired code is not an attempt.
         Assert.Equal(["1 current"], await fixture.ReadCodesAsync(user));
 
         await _http.ResendEmailCodeAsync(email);
         var newCode = (await _emails.TakeAsync(email)).Code;
         Assert.Equal(["1 invalid", "0 current"], await fixture.ReadCodesAsync(user));
-        // The replaced code could be the same as the new one by chance.
         if (newCode != code)
         {
             answers.Add(await VerifyAsync(email, code));
@@ -215,11 +210,9 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
     {
         var (email, user, _) = await RegisterAsync();
 
-        // Too soon.
         await ResendAsync(email);
         Assert.Equal(["0 current"], await fixture.ReadCodesAsync(user));
 
-        // Requests that wait for each other must not each send a code.
         for (var sent = 2; sent <= 5; sent++)
         {
             await fixture.AgeCodesAsync(user, "61 seconds");
@@ -227,7 +220,6 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
             Assert.Equal(sent, (await fixture.ReadCodesAsync(user)).Count);
         }
 
-        // The fifth code of the hour was the last one, until the first is an hour old.
         await fixture.AgeCodesAsync(user, "55 minutes");
         await ResendAsync(email);
         Assert.Equal(5, (await fixture.ReadCodesAsync(user)).Count);
@@ -237,7 +229,6 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
             ["0 invalid", "0 invalid", "0 invalid", "0 invalid", "0 invalid", "0 current"],
             await fixture.ReadCodesAsync(user));
 
-        // Nothing to send.
         var verified = await _db.AddCustomerAsync(CustomerStatus.Active);
         await ResendAsync(verified.Email!);
         Assert.Empty(await fixture.ReadCodesAsync(verified.Id));
@@ -272,9 +263,7 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
         var token = await _db.AddTokenAsync(customer);
         await _http.RequestPinCodeAsync(token);
         var pinCode = (await _emails.TakeAsync(customer.Email!)).Code;
-        // Old enough to be replaced by a new one.
         await _db.ExecuteAsync("UPDATE verification_codes SET created_at = created_at - interval '2 minutes'");
-        // A right password is not audited itself, but it renews the concurrency stamp.
         string[] tables = ["customers", "users", "verification_codes", "pin_credentials", "audit_logs"];
         var state = string.Join(
             " UNION ALL ",
@@ -317,7 +306,7 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
         var log = fixture.Api.Output;
         var audit = string.Join('\n', await _db.QueryAsync("SELECT concat_ws(' ', action, entity_type, details) FROM audit_logs"));
         Assert.Contains("VerificationCodeRejected", audit);
-        // Six digits can be part of a timestamp or an ID, so the code must not be part of a longer number.
+        // Altı hane bir zaman damgasının veya ID'nin parçası olabilir; kod daha uzun bir sayının parçası olmamalı.
         Assert.DoesNotMatch($"(?<![0-9a-fA-F.]){code}(?![0-9a-fA-F])", log);
         Assert.DoesNotContain(code, audit);
         foreach (var secret in new[] { email, "@example.test", AuthDatabase.Password, TestKeys.Code, TestKeys.Pin })
@@ -330,7 +319,6 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
     [Fact]
     public async Task Email_server_that_does_not_answer_costs_only_the_email()
     {
-        // Accepts connections (through its backlog) but never replies.
         using var silent = new TcpListener(IPAddress.Loopback, 0);
         silent.Start();
         using var api = await ApiClient.StartAsync(
@@ -341,7 +329,6 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
         Assert.Equal(HttpStatusCode.Created, (await http.RegisterAsync(NewEmail())).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await http.RegisterAsync(NewEmail())).StatusCode);
 
-        // The second one shows that the sender goes on after a failure.
         await api.WaitForLogAsync("A code could not be emailed", count: 2);
         Assert.DoesNotContain("@example.test", api.Output);
     }
@@ -349,7 +336,6 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
     [Fact]
     public void Full_email_queue_neither_waits_nor_fails()
     {
-        // Not started, so nothing empties the queue, which holds 100 emails.
         using var sender = new CodeEmailSender(
             Options.Create(new SmtpOptions()), TimeProvider.System, NullLogger<CodeEmailSender>.Instance);
 
@@ -375,7 +361,6 @@ public sealed class RegistrationTests(CodeFixture fixture) : IClassFixture<CodeF
 
         await sender.StartAsync(Ct);
 
-        // Emails keep their order, so the expired code would be in the first one.
         Assert.Equal("591827", (await emails.TakeAsync("a@example.test")).Code);
         await sender.StopAsync(Ct);
         Assert.Contains("A code expired before it could be emailed.", log.Output);

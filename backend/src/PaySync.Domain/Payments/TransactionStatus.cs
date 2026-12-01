@@ -1,6 +1,6 @@
 namespace PaySync.Domain.Payments;
 
-// Stored by name; the names must match the check constraint on transactions.status.
+// Adıyla saklanır; adlar transactions.status CHECK kısıtıyla eşleşmeli.
 public enum TransactionStatus
 {
     Pending,

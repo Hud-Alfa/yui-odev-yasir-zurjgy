@@ -32,7 +32,6 @@ public sealed class MeController(IAuthService auth, IPinService pins, ICustomerS
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var profile = await auth.GetProfileAsync(User.GetUserId(), ct);
-        // Customers always get a transactionLimit, even when it is null, and admins never do.
         return profile.Limits is { } limits
             ? Ok(new MeResponse(
                 profile.UserId,
@@ -157,7 +156,7 @@ public sealed class MeController(IAuthService auth, IPinService pins, ICustomerS
     }
 }
 
-/// <summary>Admins have only the first three fields.</summary>
+/// <summary>Admin'de yalnızca ilk üç alan dolu.</summary>
 public sealed record MeResponse(
     Guid UserId,
     string Email,
@@ -180,8 +179,6 @@ public sealed class TransactionLimitRequest
     public string Pin { get; init; } = "";
 }
 
-/// <param name="TransactionLimit">The personal limit.</param>
-/// <param name="EffectiveTransactionLimit">The lower of the two limits.</param>
 public sealed record TransactionLimitResponse(
     string TransactionLimit, string SystemMaxTransactionLimit, string EffectiveTransactionLimit);
 
@@ -210,7 +207,7 @@ public sealed class SetPinRequest : IValidatableObject
     {
         if (!PinRules.IsAllowed(Pin))
         {
-            // Used as it is, unlike the names that come from attributes.
+            // Öznitelikten gelen adların aksine olduğu gibi kullanılır.
             yield return new ValidationResult(
                 "The PIN must not be one repeated digit or a sequence.", [JsonNamingPolicy.CamelCase.ConvertName(nameof(Pin))]);
         }

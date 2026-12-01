@@ -1,6 +1,6 @@
 namespace PaySync.Domain.Users;
 
-// Stored by name; the names must match the check constraint on users.role.
+// Adıyla saklanır; adlar users.role CHECK kısıtıyla eşleşmeli.
 public enum UserRole
 {
     Customer,

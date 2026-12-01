@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace PaySync.Api.Common;
 
-/// <summary>For an enum in the query: the binder also takes numbers and joins "A,B" into one value.</summary>
+/// <summary>Sorgudaki enum için: binder sayıyı da kabul eder ve "A,B"yi tek değerde birleştirir.</summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 internal sealed class EnumNameAttribute : Attribute, IModelValidator
 {

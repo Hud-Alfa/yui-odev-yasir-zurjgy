@@ -4,7 +4,6 @@ using PaySync.Infrastructure.Identity;
 
 namespace PaySync.IntegrationTests;
 
-// Who may call these endpoints is in AccessTests.
 [Collection(CustomerTestGroup.Name)]
 public sealed class AccountTests(CodeFixture fixture) : IAsyncLifetime
 {
@@ -80,7 +79,6 @@ public sealed class AccountTests(CodeFixture fixture) : IAsyncLifetime
 
         Assert.Equal(["5"], await CountAsync());
 
-        // A passive account still counts, a closed one does not.
         await SetOneAsync("status = 'Passive'");
         await (await OpenAsync(_token)).AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "ACCOUNT_LIMIT_REACHED");
         await SetOneAsync("status = 'Closed', closed_at = now()");
@@ -117,7 +115,7 @@ public sealed class AccountTests(CodeFixture fixture) : IAsyncLifetime
         Task<HttpResponseMessage> suspend;
         await using (var blocker = await _db.OpenAsync())
         {
-            // Blocks the insert, so the customer is already locked by then.
+            // Insert'i bloklar; müşteri o sırada zaten kilitli.
             await blocker.ExecuteAsync("LOCK TABLE accounts IN SHARE MODE");
             open = OpenAsync(_token);
             await blocker.WaitForBlockedAsync();
@@ -125,7 +123,7 @@ public sealed class AccountTests(CodeFixture fixture) : IAsyncLifetime
                 HttpMethod.Post, $"/api/v1/customers/{_customer.CustomerId}/suspend", _adminToken,
                 new { reason = "Because" });
             var deadline = DateTime.UtcNow.AddSeconds(10);
-            // Other databases have waiting sessions too, and a wait for a row has no database itself.
+            // Başka veritabanlarında da bekleyen oturum var; satır beklemesinin kendi veritabanı yok.
             while (await blocker.QueryAsync(
                 """
                 SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted AND pid IN (
@@ -151,11 +149,9 @@ public sealed class AccountTests(CodeFixture fixture) : IAsyncLifetime
     public async Task Admin_switches_an_account_between_active_and_passive()
     {
         var id = await _db.AddAccountAsync(_customer);
-        // It may still hold money.
         await _db.ExecuteAsync($"UPDATE accounts SET balance = 10 WHERE id = '{id}'");
 
         await AssertRejectedAsync("Active");
-        // Only one of them finds an active account.
         var responses = await Task.WhenAll(ChangeAsync("Passive"), ChangeAsync("Passive"));
         Assert.Equal(
             [HttpStatusCode.OK, HttpStatusCode.Conflict], responses.Select(r => r.StatusCode).Order());

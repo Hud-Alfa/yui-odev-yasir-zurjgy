@@ -18,7 +18,7 @@ public sealed class AuditLog
 
     public Guid? EntityId { get; init; }
 
-    /// <summary>JSON. Never a password, PIN, token, key, email or request body.</summary>
+    /// <summary>JSON. Parola, PIN, token, anahtar, e-posta veya istek gövdesi asla girmez.</summary>
     public string? Details { get; init; }
 
     public required string TraceId { get; init; }

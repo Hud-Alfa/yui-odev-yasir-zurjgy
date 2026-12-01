@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace PaySync.Infrastructure.Persistence;
 
-// The standard Identity store needs these tables, but PaySync does not use their features.
+// Standart Identity store bu tabloları ister, ama PaySync özelliklerini kullanmaz.
 internal sealed class IdentityTablesConfiguration :
     IEntityTypeConfiguration<IdentityUserClaim<Guid>>,
     IEntityTypeConfiguration<IdentityUserLogin<Guid>>,

@@ -2,8 +2,8 @@ using System.Xml.Linq;
 
 namespace PaySync.UnitTests;
 
-// Reads the csproj files instead of Assembly.GetReferencedAssemblies(): the compiler
-// drops unused references from metadata, so a stray ProjectReference would go unnoticed.
+// Assembly.GetReferencedAssemblies() yerine csproj dosyalarını okur: derleyici kullanılmayan
+// referansları metadata'dan atar, başıboş bir ProjectReference fark edilmezdi.
 public class DependencyRuleTests
 {
     private static readonly Dictionary<string, string[]> AllowedProjectReferences = new()
@@ -14,8 +14,6 @@ public class DependencyRuleTests
         ["PaySync.Api"] = ["PaySync.Application", "PaySync.Infrastructure"],
     };
 
-    // Package-like items are matched by element name only (Include, Update, Remove or any
-    // other form), so none can slip through as a missing attribute or a ';' separated list.
     private static readonly string[] PackageItems =
         ["PackageReference", "GlobalPackageReference", "FrameworkReference", "Reference"];
 
@@ -44,8 +42,8 @@ public class DependencyRuleTests
         Assert.Equal(AllowedProjectReferences[project].Order(), references);
     }
 
-    // Domain and Application take no packages at all today. If Application ever needs one,
-    // add an explicit per-project allow list here instead of loosening the check.
+    // Domain ve Application bugün hiç paket almıyor. Application ihtiyaç duyarsa kontrolü gevşetmek
+    // yerine burada proje başına açık bir izin listesi ekleyin.
     [Theory]
     [MemberData(nameof(InnerProjects))]
     public void Inner_layers_have_no_package_or_framework_dependencies(string project)
@@ -55,13 +53,11 @@ public class DependencyRuleTests
 
         Assert.Equal("Microsoft.NET.Sdk", sdk);
         Assert.Empty(found);
-        // An imported file could carry references this test never opens.
         Assert.Empty(Items(project, "Import"));
     }
 
-    // Project file plus shared props/targets. Conditions are ignored on purpose: a conditional
-    // reference still counts. Not evaluated: property expansion and files pulled in by Import
-    // (which the check above rejects).
+    // Proje dosyası artı ortak props/targets. Koşullar bilerek yok sayılır: koşullu referans da sayılır.
+    // Değerlendirilmeyenler: property genişletme ve Import ile gelen dosyalar (yukarıdaki kontrol reddeder).
     private static IEnumerable<XElement> Items(string project, string name)
     {
         var root = BackendRoot();

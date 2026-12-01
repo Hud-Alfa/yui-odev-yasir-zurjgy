@@ -1,19 +1,16 @@
 namespace PaySync.Domain.Common;
 
-/// <summary>
-/// TRY amount with at most 2 decimals, within numeric(19,2). Extra decimals are rejected, not rounded.
-/// </summary>
+// En çok 2 ondalıklı TRY tutarı, numeric(19,2) sınırında. Fazla ondalık yuvarlanmaz, reddedilir.
 public readonly record struct Money
 {
-    // 17 integer digits + 2 decimals = numeric(19,2).
+    // 17 tam hane + 2 ondalık = numeric(19,2).
     public const decimal MaxAbsoluteValue = 99_999_999_999_999_999.99m;
 
     private Money(decimal amount) => Amount = amount;
 
-    /// <remarks><c>default(Money)</c> is a valid zero amount.</remarks>
     public decimal Amount { get; }
 
-    // Numeric comparison: 10.500m passes, 10.005m does not.
+    // Sayısal karşılaştırma: 10.500m geçer, 10.005m geçmez.
     public static bool IsValid(decimal amount) =>
         decimal.Round(amount, 2) == amount && Math.Abs(amount) <= MaxAbsoluteValue;
 

@@ -170,7 +170,6 @@ public class MigrationTests
         await using var context = database.CreateMigratorContext();
         await context.Database.MigrateAsync(Ct);
 
-        // 'r' is ON DELETE RESTRICT.
         Assert.Equal(["r"], await QueryAsync(
             database, "SELECT DISTINCT confdeltype::text FROM pg_constraint WHERE contype = 'f'"));
         var functions = MigratedObjects.Select(o => o.Split(' ')[0])
@@ -241,7 +240,7 @@ public class MigrationTests
         return await ProcessRunner.RunAsync(info);
     }
 
-    // Sorted here because the database collation ignores the leading underscores.
+    // Burada sıralanır, çünkü veritabanı collation'ı baştaki alt çizgileri yok sayar.
     private static async Task<IEnumerable<string>> OwnersAsync(TestDatabase database) =>
         (await QueryAsync(database, OwnersSql)).Order(StringComparer.Ordinal);
 

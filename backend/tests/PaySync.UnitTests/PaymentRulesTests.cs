@@ -59,7 +59,6 @@ public class PaymentRulesTests
         Assert.True(PaymentRules.TryNormalizeDescription($" {new string('a', max)} ", out _));
         Assert.True(PaymentRules.TryNormalizeDescription(string.Concat(Enumerable.Repeat("ö", max)), out _));
         Assert.False(PaymentRules.TryNormalizeDescription(new string('a', max + 1), out _));
-        // NFC turns U+0958 into two characters.
         Assert.False(PaymentRules.TryNormalizeDescription(new string('क़', max), out _));
     }
 

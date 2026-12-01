@@ -6,7 +6,6 @@ using System.Text.RegularExpressions;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>Just enough of an SMTP server to accept an email. It listens on loopback only.</summary>
 internal sealed class SmtpCatcher : IDisposable
 {
     private readonly CancellationTokenSource _stopped = new();
@@ -21,7 +20,6 @@ internal sealed class SmtpCatcher : IDisposable
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
-    /// <summary>Waits for the oldest email to this address that was not taken yet.</summary>
     public async Task<CaughtEmail> TakeAsync(string address)
     {
         var waited = Stopwatch.StartNew();

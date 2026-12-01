@@ -1,6 +1,5 @@
 namespace PaySync.Domain.Payments;
 
-/// <summary>A transfer or withdrawal that its owner can confirm once, until it expires.</summary>
 public sealed class PaymentAuthorization
 {
     public required Guid Id { get; init; }
@@ -11,7 +10,6 @@ public sealed class PaymentAuthorization
 
     public required Guid SourceAccountId { get; init; }
 
-    /// <summary>Only on transfers, like <see cref="RecipientMaskedName"/>.</summary>
     public Guid? DestinationAccountId { get; init; }
 
     public string? RecipientMaskedName { get; init; }

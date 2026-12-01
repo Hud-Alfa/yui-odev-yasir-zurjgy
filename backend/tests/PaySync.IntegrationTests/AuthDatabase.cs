@@ -7,10 +7,6 @@ using PaySync.Infrastructure.Identity;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>
-/// A migrated database for tests that commit. It adds users and sessions as the owner, so a
-/// test does not have to go through registration and approval.
-/// </summary>
 public sealed class AuthDatabase : IAsyncLifetime
 {
     public const string Password = "correct horse battery";
@@ -22,7 +18,6 @@ public sealed class AuthDatabase : IAsyncLifetime
 
     private TestDatabase? _database;
 
-    /// <summary>Connects as paysync_app, like the Api does.</summary>
     public string AppConnection => Database.AppConnection;
 
     private TestDatabase Database => _database ?? throw new InvalidOperationException("Not initialized.");
@@ -100,7 +95,6 @@ public sealed class AuthDatabase : IAsyncLifetime
         return session.Id;
     }
 
-    /// <summary>A valid token with its own session.</summary>
     internal async Task<string> AddTokenAsync(User user) =>
         TestJwt.Create(TestJwt.Claims(user.Id, await AddSessionAsync(user)));
 
@@ -115,7 +109,6 @@ public sealed class AuthDatabase : IAsyncLifetime
             """);
     }
 
-    /// <summary>Adds an account with a balance of 0, and returns its ID.</summary>
     internal async Task<Guid> AddAccountAsync(User customer)
     {
         var id = Guid.CreateVersion7();

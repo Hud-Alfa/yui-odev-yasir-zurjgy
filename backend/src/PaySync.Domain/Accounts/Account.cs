@@ -8,7 +8,6 @@ public sealed class Account
 
     public required AccountKind Kind { get; init; }
 
-    /// <summary>Null on system accounts, like <see cref="Balance"/> and <see cref="Version"/>.</summary>
     public Guid? CustomerId { get; init; }
 
     public required string Currency { get; init; }

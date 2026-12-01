@@ -2,8 +2,6 @@ using Npgsql;
 
 namespace PaySync.IntegrationTests;
 
-// Raw SQL as the table owner, like SchemaConstraintTests. Nothing is committed, so the
-// deferred trigger does not run here; LedgerPostingTests covers it.
 public class PaymentSchemaTests(MigratedDatabase db) : IClassFixture<MigratedDatabase>
 {
     private const string Now = "now()";
@@ -65,7 +63,6 @@ public class PaymentSchemaTests(MigratedDatabase db) : IClassFixture<MigratedDat
             """));
     }
 
-    // Guards the tests below: a new constraint must come with its own test.
     [Fact]
     public async Task Constraints_and_the_partial_index_are_exactly_the_planned_ones()
     {
@@ -239,8 +236,7 @@ public class PaymentSchemaTests(MigratedDatabase db) : IClassFixture<MigratedDat
         AssertError(await session.FailsAsync(sql), "ck_transactions_status_fields");
     }
 
-    // Only pending rows can be inserted, so the trigger has to step aside. The rollback
-    // enables it again.
+    // Yalnızca pending satırlar eklenebilir, bu yüzden trigger kenara çekilmeli. Rollback onu yeniden açar.
     [Fact]
     public async Task Transaction_status_rejects_unknown_values()
     {
@@ -277,10 +273,8 @@ public class PaymentSchemaTests(MigratedDatabase db) : IClassFixture<MigratedDat
         await session.ExecuteAsync(
             Rows.Transaction(("reference_number", "'TRX-20261201-ABCDEFGHJKMN'"), ("idempotency_key", "'key'")));
 
-        // Neither withdrawal has an idempotency key, and neither deposit has an authorization.
         Assert.Equal(1, await session.ExecuteAsync(Withdrawal(otherAuthorization)));
         Assert.Equal(1, await session.ExecuteAsync(Rows.Transaction()));
-        // Another user can use the same key.
         const string admin = "'019acf00-0000-7000-8000-0000000000f2'";
         await session.ExecuteAsync(Rows.NewAdmin(("id", admin)));
         Assert.Equal(1, await session.ExecuteAsync(
@@ -341,7 +335,6 @@ public class PaymentSchemaTests(MigratedDatabase db) : IClassFixture<MigratedDat
     [InlineData("Failed", "Failed", false)]
     public async Task Transaction_can_only_be_completed_once(string from, string to, bool allowed)
     {
-        // As the app role, which may update all three columns.
         await using var session = await db.AsAppAsync();
         await session.ExecuteAsync(Rows.Transaction());
         if (from != "Pending")
@@ -384,8 +377,6 @@ public class PaymentSchemaTests(MigratedDatabase db) : IClassFixture<MigratedDat
         }
     }
 
-    // Combined with the allowed change, so only the other column can be the reason. Also
-    // covers a column that a later migration might add.
     [Theory]
     [InlineData(
         "transactions", "status = 'Succeeded', completed_at = now()", "status,error_code,completed_at",

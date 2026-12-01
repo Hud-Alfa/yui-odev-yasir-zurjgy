@@ -1,9 +1,5 @@
 namespace PaySync.IntegrationTests;
 
-/// <summary>
-/// INSERT statements for valid rows. Overrides replace single columns with another SQL
-/// literal, so a test changes only the value it is about.
-/// </summary>
 internal static class Rows
 {
     public static string Customer(params (string Column, string Sql)[] overrides) => Insert(
@@ -51,7 +47,6 @@ internal static class Rows
             ("account_number", "'000000000002'"), ("kind", "'System'"), ("customer_id", "NULL"),
             ("balance", "NULL"), ("version", "NULL"), .. overrides]);
 
-    /// <summary>The customer of <see cref="Customer"/>.</summary>
     public static string User(params (string Column, string Sql)[] overrides) => Insert(
         "users",
         new()
@@ -112,7 +107,6 @@ internal static class Rows
         },
         overrides);
 
-    /// <summary>The row of a customer who has not set a PIN yet.</summary>
     public static string PinCredential(params (string Column, string Sql)[] overrides) => Insert(
         "pin_credentials",
         new()
@@ -142,7 +136,6 @@ internal static class Rows
         },
         overrides);
 
-    /// <summary>A withdrawal that can still be confirmed.</summary>
     public static string PaymentAuthorization(params (string Column, string Sql)[] overrides) => Insert(
         "payment_authorizations",
         new()
@@ -164,7 +157,6 @@ internal static class Rows
         },
         overrides);
 
-    /// <summary>A pending deposit.</summary>
     public static string Transaction(params (string Column, string Sql)[] overrides) => Insert(
         "transactions",
         new()
@@ -189,7 +181,6 @@ internal static class Rows
         },
         overrides);
 
-    /// <summary>The customer's half of a deposit. It needs a transaction.</summary>
     public static string LedgerEntry(params (string Column, string Sql)[] overrides) => Insert(
         "ledger_entries",
         new()
@@ -210,7 +201,6 @@ internal static class Rows
     {
         foreach (var (column, sql) in overrides)
         {
-            // A misspelled column would otherwise fail in the database for the wrong reason.
             Assert.Contains(column, values.Keys);
             values[column] = sql;
         }

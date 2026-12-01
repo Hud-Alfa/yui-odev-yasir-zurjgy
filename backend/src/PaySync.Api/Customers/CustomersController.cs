@@ -70,7 +70,7 @@ public abstract class CustomerProfileInput
     [RegularExpression(TextInput.NoControlCharacters)]
     public string LastName { get; init; } = "";
 
-    // The minimum rejects an empty string, which the pattern alone would accept.
+    // Minimum boş string'i reddeder; desen tek başına kabul ederdi.
     [StringLength(16, MinimumLength = 9)]
     [RegularExpression("[+][1-9][0-9]{7,14}")]
     public string? Phone { get; init; }
@@ -78,8 +78,8 @@ public abstract class CustomerProfileInput
 
 public sealed class RegisterRequest : CustomerProfileInput
 {
-    // Plain ASCII addresses only. Emails are sent here, so nothing that could end or extend a
-    // header gets through. 254 is the longest address SMTP allows.
+    // Yalnızca düz ASCII adresler. E-posta buraya gönderilir; başlığı bitirecek veya uzatacak hiçbir
+    // şey geçmemeli. 254, SMTP'nin izin verdiği en uzun adres.
     [Required]
     [StringLength(254)]
     [RegularExpression(@"[A-Za-z0-9_%+'-]+(\.[A-Za-z0-9_%+'-]+)*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")]

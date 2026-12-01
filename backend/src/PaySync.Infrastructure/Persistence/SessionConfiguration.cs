@@ -11,7 +11,7 @@ internal sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
         builder.ToTable("sessions", table =>
         {
             table.HasCheckConstraint("ck_sessions_expires_at", "expires_at > created_at");
-            // A check also passes on NULL, so the reason needs its own IS NOT NULL.
+            // CHECK NULL'da da geçer, bu yüzden reason için ayrı IS NOT NULL gerekir.
             table.HasCheckConstraint(
                 "ck_sessions_revocation",
                 "(revoked_at IS NULL AND revocation_reason IS NULL)"

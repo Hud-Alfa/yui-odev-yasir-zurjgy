@@ -27,7 +27,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasOne<Customer>().WithOne().HasForeignKey<User>(u => u.CustomerId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_users_customers_customer_id");
 
-        // Identity configures these three with cascading deletes.
+        // Identity bu üçünü cascade delete ile yapılandırır.
         builder.HasMany<IdentityUserClaim<Guid>>().WithOne().HasForeignKey(c => c.UserId).IsRequired()
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_user_claims_users_user_id");
         builder.HasMany<IdentityUserLogin<Guid>>().WithOne().HasForeignKey(l => l.UserId).IsRequired()
@@ -47,8 +47,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.PhoneNumberConfirmed).HasColumnName("phone_number_confirmed");
         builder.Property(u => u.TwoFactorEnabled).HasColumnName("two_factor_enabled");
 
-        // Identity marks every column as modified on update, but the app role may not update
-        // these. Ignore leaves them out of the statement; Throw would break every update.
+        // Identity güncellemede her kolonu değişmiş işaretler, ama app rolü bunları güncelleyemez.
+        // Ignore onları ifadeden çıkarır; Throw her güncellemeyi bozardı.
         Fixed(builder.Property(u => u.CustomerId).HasColumnName("customer_id"));
         Fixed(builder.Property(u => u.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(10));
         Fixed(builder.Property(u => u.UserName).HasColumnName("user_name").HasMaxLength(256).IsRequired());

@@ -3,19 +3,15 @@ using PaySync.Domain.Common;
 
 namespace PaySync.Domain.Payments;
 
-/// <summary>
-/// Fingerprint of what a payment does. It has no key, so it proves neither who made the
-/// request nor that a stored row is authentic.
-/// </summary>
+// Ödemenin ne yaptığının parmak izi. Anahtarı yok: isteği kimin yaptığını da saklı satırın
+// gerçekliğini de kanıtlamaz.
 public static class PaymentHash
 {
-    /// <summary>Stored next to each hash. Another format needs another version.</summary>
+    /// <summary>Her hash'in yanında saklanır; başka biçim başka sürüm ister.</summary>
     public const short Version = 1;
 
-    /// <remarks>
-    /// Expects a description from <see cref="PaymentRules.TryNormalizeDescription"/>. It is not
-    /// normalized again, so a hash computed from a stored row covers the exact stored text.
-    /// </remarks>
+    // Açıklama önce PaymentRules.TryNormalizeDescription'dan geçmeli. Burada yeniden normalize edilmez,
+    // böylece saklı satırdan hesaplanan hash saklanan metnin aynısını kapsar.
     public static byte[] Compute(
         TransactionType type,
         Guid userId,

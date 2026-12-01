@@ -2,7 +2,7 @@ using System.Net;
 
 namespace PaySync.IntegrationTests;
 
-// Without a privilege on audit_logs every audit write fails, so nothing else may change either.
+// audit_logs yetkisi olmayınca her audit yazımı başarısız olur; başka hiçbir şey de değişmemeli.
 public sealed class AuditFailureTests(AuthDatabase db) : IClassFixture<AuthDatabase>
 {
     [Fact]
@@ -17,7 +17,7 @@ public sealed class AuditFailureTests(AuthDatabase db) : IClassFixture<AuthDatab
                 u.lockout_end, u.concurrency_stamp)
             FROM users u WHERE id = '{admin.Id}'
             """;
-        // One more wrong password would lock the account, which writes two audit records.
+        // Bir yanlış parola daha hesabı kilitler, o da iki audit kaydı yazar.
         await db.ExecuteAsync($"UPDATE users SET access_failed_count = 4 WHERE id = '{admin.Id}'");
         var before = await db.QueryAsync(state);
         Assert.Equal([$"0 1 0 4 {admin.ConcurrencyStamp}"], before);
@@ -31,7 +31,6 @@ public sealed class AuditFailureTests(AuthDatabase db) : IClassFixture<AuthDatab
         await AssertFailedAsync(http.LogoutAsync(token));
         Assert.Equal(before, await db.QueryAsync(state));
 
-        // The same requests work with the privilege back, so it was the only thing missing.
         await db.ExecuteAsync("GRANT INSERT ON audit_logs TO paysync_app");
         Assert.Equal(HttpStatusCode.NoContent, (await http.LogoutAsync(token)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await http.LoginAsync(admin.Email!, AuthDatabase.Password)).StatusCode);

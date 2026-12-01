@@ -1,6 +1,5 @@
 namespace PaySync.Domain.Common;
 
-/// <summary>Values of the <c>code</c> field in error responses.</summary>
 public static class ErrorCodes
 {
     public const string ValidationFailed = "VALIDATION_FAILED";

@@ -5,7 +5,6 @@ using PaySync.Infrastructure.Identity;
 
 namespace PaySync.IntegrationTests;
 
-// Who may call these endpoints is in AccessTests.
 [Collection(CustomerTestGroup.Name)]
 public sealed class CustomerTests(CodeFixture fixture)
 {
@@ -99,13 +98,11 @@ public sealed class CustomerTests(CodeFixture fixture)
         Assert.Equal("Grace", profile.GetProperty("firstName").GetString());
         Assert.Equal("+905551112233", profile.GetProperty("phone").GetString());
         await AssertConflictAsync(UpdateAsync(adminToken, "Lost", version));
-        // The version in the answer is the new one, and admins can update the profile too.
         version = profile.GetProperty("version").GetUInt32();
         response = await UpdateAsync(adminToken, "Edsger", version);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         version = (await response.ReadJsonAsync()).GetProperty("version").GetUInt32();
 
-        // Another change commits while the request waits for the row.
         Task<HttpResponseMessage> request;
         await using (var blocker = await _db.OpenAsync())
         {
@@ -142,14 +139,12 @@ public sealed class CustomerTests(CodeFixture fixture)
         var oldVersion = await ReadVersionAsync(id);
 
         await UpdateAsync(token, "Grace", "+905551112233");
-        // Equal once it is trimmed.
         await UpdateAsync(token, " Grace ", "+905551112233");
         await UpdateAsync(adminToken, "Grace", phone: null);
         await UpdateAsync(adminToken, "Edsger", phone: null);
         await (await SendAsync(adminToken, "Lost", phone: null, oldVersion))
             .AssertProblemAsync(HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT");
 
-        // The whole details, so they contain no values.
         Assert.Equal(
             [
                 $$"""{{customer.Id}} {"changedFields": ["firstName", "lastName", "phone"]}""",
@@ -180,20 +175,17 @@ public sealed class CustomerTests(CodeFixture fixture)
     {
         var (_, token) = await AddAdminAsync();
         var oldest = await AddAsync(CustomerStatus.Active, "2026-01-01");
-        // Created at the same time, so the ID decides.
         var middle = await AddAsync(CustomerStatus.Suspended, "2026-01-02");
         var newest = await AddAsync(CustomerStatus.Active, "2026-01-02");
         await _db.AddCustomerAsync(CustomerStatus.Active);
         var number = (await _db.QueryAsync(
             $"SELECT customer_number FROM customers WHERE id = '{middle.CustomerId}'")).Single();
 
-        // The name is a part of "Ada Page_100%".
         const string Name = "name=DA%20page_";
         await AssertListAsync($"{Name}&pageSize=2", hasNext: true, newest, middle);
         await AssertListAsync($"{Name}&pageSize=2&page=2", hasNext: false, oldest);
         await AssertListAsync($"{Name}&sort=createdAt", hasNext: false, oldest, middle, newest);
         await AssertListAsync($"{Name}&status=Suspended", hasNext: false, middle);
-        // No wildcards.
         await AssertListAsync("name=a%25P", hasNext: false);
         await AssertListAsync("name=Page__00", hasNext: false);
         await AssertListAsync($"email={newest.Email!.ToUpperInvariant()}", hasNext: false, newest);

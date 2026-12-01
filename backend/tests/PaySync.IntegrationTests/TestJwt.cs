@@ -5,13 +5,11 @@ using System.Text.Json;
 
 namespace PaySync.IntegrationTests;
 
-/// <summary>Builds tokens by hand, so a test can get any single part of one wrong.</summary>
 internal static class TestJwt
 {
     public const string Issuer = "paysync-api";
     public const string Audience = "paysync-client";
 
-    /// <summary>The signing key of every Api the tests start. Random, so it cannot be mistaken for a default.</summary>
     public static readonly string Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public static Dictionary<string, object> Claims(Guid userId, Guid sessionId)

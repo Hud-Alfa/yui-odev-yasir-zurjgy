@@ -23,7 +23,7 @@ public sealed class VerificationCode
     public DateTimeOffset? InvalidatedAt { get; set; }
 }
 
-// Stored by name; the names must match the check constraint on verification_codes.purpose.
+// Adıyla saklanır; adlar verification_codes.purpose CHECK kısıtıyla eşleşmeli.
 public enum VerificationPurpose
 {
     EmailVerification,

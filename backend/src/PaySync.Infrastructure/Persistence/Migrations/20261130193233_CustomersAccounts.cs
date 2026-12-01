@@ -93,7 +93,7 @@ public partial class CustomersAccounts : Migration
             column: "customer_number",
             unique: true);
 
-        // Counterparty of deposits and withdrawals. Its number starts with 0, customer numbers never do.
+        // Yükleme ve çekmenin karşı hesabı. Yalnızca sistem hesabının numarası 0 ile başlar.
         migrationBuilder.Sql(
             """
             INSERT INTO accounts (id, account_number, kind, currency, status, created_at, updated_at)
@@ -119,7 +119,7 @@ public partial class CustomersAccounts : Migration
                 EXECUTE FUNCTION guard_closed_account();
             """);
 
-        // The roles are created by the environment setup (backend/db), not by migrations.
+        // Rolleri migration değil, ortam kurulumu (backend/db) oluşturur.
         migrationBuilder.Sql(
             """
             REVOKE ALL ON customers, accounts FROM PUBLIC;
@@ -139,7 +139,7 @@ public partial class CustomersAccounts : Migration
         migrationBuilder.DropTable(
             name: "customers");
 
-        // Dropping the table removes the trigger but not its function.
+        // Tabloyla birlikte trigger silinir, fonksiyonu kalır.
         migrationBuilder.Sql("DROP FUNCTION guard_closed_account();");
     }
 }

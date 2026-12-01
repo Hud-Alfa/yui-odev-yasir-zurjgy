@@ -12,11 +12,9 @@ public class DatabaseRoleTests(MigratedDatabase db) : IClassFixture<MigratedData
         Assert.Equal(1, await session.ExecuteAsync(Rows.NewCustomer()));
         Assert.Equal(1, await session.ExecuteAsync(Rows.NewAccount()));
         Assert.Equal(["2"], await session.QueryAsync("SELECT count(*) FROM customers"));
-        // Includes the system account.
         Assert.Equal(["3"], await session.QueryAsync("SELECT count(*) FROM accounts"));
     }
 
-    // Walks the real column list, so a column added later is covered as forbidden by default.
     [Theory]
     [InlineData(
         "customers", MigratedDatabase.CustomerId,
@@ -37,7 +35,6 @@ public class DatabaseRoleTests(MigratedDatabase db) : IClassFixture<MigratedData
     public async Task App_can_update_only_the_allowed_columns(string table, string? id, string allowed)
     {
         await using var session = await db.AsAppAsync();
-        // Without an id the table needs exactly one row, unless no column may be updated.
         var where = id is null ? "true" : $"id = '{id}'";
         await session.ExecuteAsync(Rows.VerificationCode());
         await session.ExecuteAsync(Rows.PinCredential());
@@ -65,8 +62,8 @@ public class DatabaseRoleTests(MigratedDatabase db) : IClassFixture<MigratedData
         }
     }
 
-    // A trigger rejects an update that changes nothing here, so this one matches no row.
-    // PostgreSQL checks the privileges anyway.
+    // Burada hiçbir şeyi değiştirmeyen güncellemeyi trigger reddeder, bu yüzden hiçbir satırla eşleşmez.
+    // PostgreSQL yetkiyi yine de kontrol eder.
     [Theory]
     [InlineData("payment_authorizations", "consumed_at")]
     [InlineData("transactions", "completed_at,error_code,status")]
@@ -150,7 +147,6 @@ public class DatabaseRoleTests(MigratedDatabase db) : IClassFixture<MigratedData
             """));
     }
 
-    // The app role has no UPDATE or DELETE privilege here, so this shows what stops the owner.
     [Theory]
     [InlineData("UPDATE audit_logs SET action = 'x'")]
     [InlineData("UPDATE audit_logs SET action = 'x' WHERE false")]

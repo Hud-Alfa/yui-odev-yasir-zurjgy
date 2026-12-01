@@ -15,8 +15,8 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             table.HasCheckConstraint("ck_accounts_kind", "kind IN ('Customer', 'System')");
             table.HasCheckConstraint("ck_accounts_currency", "currency = 'TRY'");
             table.HasCheckConstraint("ck_accounts_status", "status IN ('Active', 'Passive', 'Closed')");
-            // A check also passes on NULL, so every nullable column is tested explicitly.
-            // NaN sorts above every number, so it needs its own test too.
+            // CHECK NULL'da da geçer, bu yüzden null olabilen her kolon ayrıca test edilir.
+            // NaN her sayıdan büyük sıralanır, onun da ayrı testi gerekir.
             table.HasCheckConstraint(
                 "ck_accounts_kind_fields",
                 "(kind = 'Customer' AND customer_id IS NOT NULL AND balance IS NOT NULL AND balance >= 0 AND balance <> 'NaN'::numeric AND version IS NOT NULL AND version >= 0)"

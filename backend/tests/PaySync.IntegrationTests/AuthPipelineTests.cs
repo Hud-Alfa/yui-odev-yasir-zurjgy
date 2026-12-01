@@ -15,9 +15,8 @@ using PaySync.Infrastructure.Persistence;
 
 namespace PaySync.IntegrationTests;
 
-// Hosts the real services and pipeline of the Api in this process, to reach its services and
-// clock. No product endpoint returns the claims or can be called often without side effects,
-// so the tests for these add endpoints that exist only here.
+// Api'nin gerçek servislerini ve pipeline'ını bu süreçte barındırır; servislerine ve saatine ulaşmak için.
+// Hiçbir ürün endpoint'i claim'leri döndürmez ya da yan etkisiz sık çağrılamaz; bunların testleri burada tanımlı endpoint'ler ekler.
 public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatabase>, IAsyncLifetime
 {
     private const int UserLimit = 2;
@@ -32,7 +31,6 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
 
     public async ValueTask InitializeAsync()
     {
-        // MVC looks for the controllers in the assembly with this name.
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { ApplicationName = typeof(ApiSetup).Assembly.GetName().Name });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -51,7 +49,7 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
         });
         builder.Services.AddSingleton<TimeProvider>(_clock);
         builder.AddApi();
-        // Not ClearProviders: without any logger ASP.NET Core starts no activity and has no trace ID.
+        // ClearProviders değil: hiç logger yoksa ASP.NET Core activity başlatmaz ve trace ID olmaz.
         builder.Logging.SetMinimumLevel(LogLevel.Critical);
         builder.Logging.AddProvider(_log).AddFilter<LogCatcher>(null, LogLevel.Warning);
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -76,7 +74,6 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
     {
         var customer = await db.AddCustomerAsync(CustomerStatus.Active);
         var sessionId = await db.AddSessionAsync(customer);
-        // Signed with the real key, so only the database can contradict it.
         var token = TestJwt.Create(new(TestJwt.Claims(customer.Id, sessionId))
         {
             ["role"] = "Admin",
@@ -109,13 +106,11 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
         var first = await db.AddCustomerAsync(CustomerStatus.Active);
         var second = await db.AddCustomerAsync(CustomerStatus.Active);
 
-        // Not counted: these never get past authentication.
         for (var i = 0; i <= UserLimit; i++)
         {
             await (await GetLimitedAsync(token: null)).AssertProblemAsync(HttpStatusCode.Unauthorized, "UNAUTHENTICATED");
         }
 
-        // Every request has its own session, so the limit cannot be per session.
         for (var i = 0; i < UserLimit; i++)
         {
             Assert.Equal(HttpStatusCode.OK, (await GetLimitedAsync(await db.AddTokenAsync(first))).StatusCode);
@@ -124,7 +119,6 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
         var rejected = await GetLimitedAsync(await db.AddTokenAsync(first));
         await rejected.AssertProblemAsync(HttpStatusCode.TooManyRequests, "RATE_LIMITED");
         Assert.NotNull(rejected.Headers.RetryAfter);
-        // Same address, other user.
         Assert.Equal(HttpStatusCode.OK, (await GetLimitedAsync(await db.AddTokenAsync(second))).StatusCode);
     }
 
@@ -143,7 +137,6 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
             async Task AssertGivesUpAsync(Task<HttpResponseMessage> request)
             {
                 await blocker.WaitForBlockedAsync();
-                // The command timeout of Npgsql would end the wait after 30 seconds.
                 Assert.InRange(_clock.EndLastTimer(), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(29));
                 var response = await request.WaitAsync(TimeSpan.FromSeconds(10), Ct);
                 await response.AssertProblemAsync(HttpStatusCode.ServiceUnavailable, "TEMPORARILY_UNAVAILABLE");
@@ -156,9 +149,8 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
         Assert.DoesNotContain("canceling statement", _log.Output);
     }
 
-    // EF logs this event only for the synchronous call. Its asynchronous code, which the Api
-    // uses, returns the task without waiting for it and so never sees the error. This checks the
-    // setting that keeps the message out of the log if that changes.
+    // EF bu olayı yalnızca senkron çağrıda loglar. Api'nin kullandığı asenkron kod task'ı beklemeden döner
+    // ve hatayı görmez. Bu test, bu değişirse mesajı log dışında tutan ayarı sınar.
     [Fact]
     public async Task Failed_synchronous_update_does_not_log_the_message_of_the_database()
     {
@@ -176,7 +168,6 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
     private Task<HttpResponseMessage> GetLimitedAsync(string? token) =>
         _http.SendAsync(HttpMethod.Get, "/api/test/limited", token);
 
-    /// <summary>The system clock, but a test can end a timer early.</summary>
     private sealed class Clock : TimeProvider
     {
         private (TimerCallback Callback, object? State, TimeSpan DueTime)? _last;
@@ -187,7 +178,6 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
             return base.CreateTimer(callback, state, dueTime, period);
         }
 
-        /// <summary>Returns how long the timer was meant to run.</summary>
         public TimeSpan EndLastTimer()
         {
             Assert.NotNull(_last);

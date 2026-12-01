@@ -7,12 +7,11 @@ using PaySync.Infrastructure.Persistence;
 
 namespace PaySync.Infrastructure.Identity;
 
-/// <summary>The part of a password check that login and the PIN endpoints share.</summary>
 internal sealed class PasswordCheck(
     PaySyncDbContext db, UserManager<User> users, IPasswordHasher<User> hasher, TimeProvider time)
 {
-    // Half the 30 seconds that Npgsql gives each command by default, so a wait for the lock
-    // ends here. Another attempt normally holds it for milliseconds.
+    // Npgsql'in komut başına varsayılan 30 saniyesinin yarısı; kilit beklemesi burada biter.
+    // Başka bir deneme kilidi normalde milisaniye tutar.
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(15);
 
     public enum Result
@@ -22,15 +21,11 @@ internal sealed class PasswordCheck(
         LockedOut,
     }
 
-    /// <summary>Slow, so it runs before the user is locked.</summary>
     public bool Matches(User candidate, string password) =>
         hasher.VerifyHashedPassword(candidate, candidate.PasswordHash!, password) != PasswordVerificationResult.Failed;
 
-    /// <summary>
-    /// Runs the transaction of an attempt with a token that depends on the time only: a client
-    /// that disconnects must not undo a counted attempt. The updates of Identity and the commit
-    /// take no token, so they end with the timeouts of Npgsql.
-    /// </summary>
+    // Denemeyi yalnızca zamana bağlı token'la çalıştırır: bağlantıyı kesen istemci sayılmış denemeyi geri alamaz.
+    // Identity güncellemeleri ve commit token almaz, Npgsql zaman aşımlarıyla biter.
     public async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> transaction)
     {
         using var limit = new CancellationTokenSource(Limit, time);
@@ -40,16 +35,13 @@ internal sealed class PasswordCheck(
         }
         catch (OperationCanceledException e) when (limit.IsCancellationRequested)
         {
-            // Npgsql reports its own timeouts like this, so the Api treats both alike.
+            // Npgsql kendi zaman aşımlarını böyle bildirir; Api ikisine de aynı davranır.
             throw new NpgsqlException("The attempt took too long.", new TimeoutException(null, e));
         }
     }
 
-    /// <summary>
-    /// Locks the user and counts the attempt. Call it inside <see cref="RunAsync"/>, then save
-    /// and commit whatever the result is.
-    /// </summary>
-    /// <param name="candidate">The untracked user whose password was compared.</param>
+    // Kullanıcıyı kilitler ve denemeyi sayar. RunAsync içinde çağırın; sonuç ne olursa olsun kaydedip commit edin.
+    // candidate: parolası karşılaştırılan, izlenmeyen kullanıcı.
     public async Task<(Result Result, User User)> CountAsync(
         User candidate,
         bool matches,
@@ -66,7 +58,7 @@ internal sealed class PasswordCheck(
             return (Result.LockedOut, user);
         }
 
-        // The password may have changed while this request waited for the lock.
+        // Parola, istek kilidi beklerken değişmiş olabilir.
         if (matches && user.PasswordHash == candidate.PasswordHash && user.SecurityStamp == candidate.SecurityStamp)
         {
             EnsureSucceeded(await users.ResetAccessFailedCountAsync(user));
@@ -87,7 +79,7 @@ internal sealed class PasswordCheck(
             db.AuditLogs.Add(AuditLog.Create(action, now, origin, actorUserId, (nameof(User), user.Id), details));
     }
 
-    // A failed update must not be taken for a counted attempt.
+    // Başarısız güncelleme, sayılmış deneme sanılmamalı.
     private static void EnsureSucceeded(IdentityResult result)
     {
         if (!result.Succeeded)
@@ -100,7 +92,7 @@ internal sealed class PasswordCheck(
 
 internal static class UserLock
 {
-    /// <summary>The context must not track the user yet, or it would return the older values.</summary>
+    /// <summary>Context kullanıcıyı henüz izlememeli, yoksa eski değerleri döndürür.</summary>
     public static async Task<User> LockUserAsync(this PaySyncDbContext db, Guid id, CancellationToken ct) =>
         (await db.Users.FromSql($"SELECT * FROM users WHERE id = {id} FOR NO KEY UPDATE").ToListAsync(ct)).Single();
 }

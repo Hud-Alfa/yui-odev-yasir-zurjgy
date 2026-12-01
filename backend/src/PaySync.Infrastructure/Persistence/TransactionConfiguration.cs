@@ -19,10 +19,10 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
             table.HasCheckConstraint("ck_transactions_status", "status IN ('Pending', 'Succeeded', 'Failed')");
             table.HasCheckConstraint("ck_transactions_request_hash", "octet_length(request_hash) = 32");
             table.HasCheckConstraint("ck_transactions_hash_version", "hash_version = 1");
-            // NaN sorts above every number, so it needs its own test.
+            // NaN her sayıdan büyük sıralanır, ayrı testi gerekir.
             table.HasCheckConstraint("ck_transactions_amount", "amount > 0 AND amount <> 'NaN'::numeric");
             table.HasCheckConstraint("ck_transactions_currency", "currency = 'TRY'");
-            // A check also passes on NULL, so every nullable column is tested explicitly.
+            // CHECK NULL'da da geçer, bu yüzden null olabilen her kolon ayrıca test edilir.
             table.HasCheckConstraint(
                 "ck_transactions_type_accounts",
                 "(type = 'Deposit' AND source_account_id IS NULL AND destination_account_id IS NOT NULL)"

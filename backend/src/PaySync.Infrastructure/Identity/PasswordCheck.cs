@@ -21,6 +21,7 @@ internal sealed class PasswordCheck(
         LockedOut,
     }
 
+    // Yavaş; kilitlerden önce çalışmalı.
     public bool Matches(User candidate, string password) =>
         hasher.VerifyHashedPassword(candidate, candidate.PasswordHash!, password) != PasswordVerificationResult.Failed;
 

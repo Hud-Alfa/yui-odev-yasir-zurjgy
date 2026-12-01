@@ -37,6 +37,7 @@ internal sealed partial class VerificationCodes(
         Guid userId, VerificationPurpose purpose, RequestOrigin origin, Guid? actorUserId, CancellationToken ct)
     {
         var now = await db.GetDatabaseClockAsync(ct);
+        // Durumu ne olursa olsun her kod sayılır.
         var issued = await db.VerificationCodes
             .Where(c => c.UserId == userId && c.Purpose == purpose)
             .OrderByDescending(c => c.CreatedAt)

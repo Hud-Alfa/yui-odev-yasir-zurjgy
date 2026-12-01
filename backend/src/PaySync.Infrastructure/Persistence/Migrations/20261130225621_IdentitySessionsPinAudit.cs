@@ -259,7 +259,7 @@ public partial class IdentitySessionsPinAudit : Migration
             unique: true,
             filter: "consumed_at IS NULL AND invalidated_at IS NULL");
 
-        // Yalnızca eklenen tabloların ortak trigger'ı; statement düzeyinde olduğundan TRUNCATE'i de yakalar.
+        // Append-only tabloların ortak trigger'ı; statement düzeyinde olduğundan TRUNCATE'i de yakalar.
         // Sabit search_path, fonksiyondaki adların çağırana göre değişmesini önler.
         migrationBuilder.Sql(
             """

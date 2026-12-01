@@ -53,6 +53,7 @@ internal sealed class PinService(
             return error;
         }
 
+        // Yavaş; kilitlerden önce çalışmalı.
         var (hash, keyId) = pins.Hash(userId, pin);
 
         // Kilit sırası: kod, PIN, müşteri.
@@ -107,6 +108,7 @@ internal sealed class PinService(
             await transaction.CommitAsync(CancellationToken.None);
             return counted;
         });
+        // Sonraki transaction satırları yeniden okumalı.
         db.ChangeTracker.Clear();
         return result switch
         {

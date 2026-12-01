@@ -7,6 +7,7 @@ internal static class AmountText
 {
     public const string Pattern = @"(0|[1-9][0-9]{0,16})(\.[0-9]{1,2})?";
 
+    // Yalnızca Pattern'e uyan metin için.
     public static decimal Parse(string amount) =>
         decimal.Parse(amount, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
 

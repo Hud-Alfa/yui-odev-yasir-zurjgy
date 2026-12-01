@@ -2,6 +2,7 @@ using PaySync.Application.Auditing;
 
 namespace PaySync.Application.Auth;
 
+/// <summary>İptal token'ı almaz: bağlantı kesmek parola sayımını engellememeli.</summary>
 public interface IPinService
 {
     Task<PinCodeResult> RequestCodeAsync(Guid userId, string password, RequestOrigin origin);

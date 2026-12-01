@@ -25,7 +25,7 @@ internal sealed class AdminSetup(PaySyncDbContext db, UserManager<User> users, T
             Role = UserRole.Admin,
             UserName = email,
             Email = email,
-            // Bu adresi operatör garanti eder; koda gönderilmez.
+            // Bu adresi operatör garanti eder; kod gönderilmez.
             EmailConfirmed = true,
         };
         var result = await users.CreateAsync(admin, password);

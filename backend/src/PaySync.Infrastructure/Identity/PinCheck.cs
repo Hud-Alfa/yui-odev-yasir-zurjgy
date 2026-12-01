@@ -10,6 +10,7 @@ using PaySync.Infrastructure.Persistence;
 
 namespace PaySync.Infrastructure.Identity;
 
+// PIN yalnızca burada kontrol edilir.
 internal sealed partial class PinCheck(
     PaySyncDbContext db,
     PinHasher pins,

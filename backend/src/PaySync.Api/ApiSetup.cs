@@ -20,8 +20,8 @@ public static class ApiSetup
             options.UseUtcTimestamp = true;
             options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
         });
-        // Oturum kontrolü başarısız olunca tüm istisnayı loglar ve ApiExceptionHandler'a yeniden fırlatır;
-        // o mesajı yanıta koymaz.
+        // Oturum kontrolü hatası ApiExceptionHandler'a yeniden fırlatılır; o mesajı yanıta koymaz.
+        // JwtBearer istisnanın tamamını loglar; ApiExceptionHandler istisna mesajını loglamaz.
         builder.Logging.AddFilter("Microsoft.AspNetCore.Authentication.JwtBearer", LogLevel.None);
         builder.WebHost.ConfigureKestrel(options =>
         {

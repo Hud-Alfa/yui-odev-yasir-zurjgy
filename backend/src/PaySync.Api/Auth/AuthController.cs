@@ -121,6 +121,7 @@ public sealed class AuthController(IAuthService auth, IRegistrationService regis
 
 public sealed class LoginRequest
 {
+    // Anonim çağıranın yaptırabileceği işi sınırlar.
     public const int MaxPasswordLength = 128;
 
     [Required]

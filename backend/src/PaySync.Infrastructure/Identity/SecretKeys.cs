@@ -22,6 +22,7 @@ internal abstract class SecretKeys : IValidatableObject
         if (!Keys.ContainsKey(ActiveId)
             || Keys.Values.Any(key => !Base64.IsValid(key, out var bytes) || bytes < MinKeyBytes))
         {
+            // Mesaj anahtarı asla içermemeli.
             yield return new ValidationResult(
                 $"{GetType().Name}:Keys must have an entry for ActiveId, and every entry must be Base64 "
                 + $"for at least {MinKeyBytes} random bytes.",

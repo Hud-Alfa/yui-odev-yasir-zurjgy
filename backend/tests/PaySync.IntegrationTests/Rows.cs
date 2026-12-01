@@ -142,6 +142,69 @@ internal static class Rows
         },
         overrides);
 
+    /// <summary>A withdrawal that can still be confirmed.</summary>
+    public static string PaymentAuthorization(params (string Column, string Sql)[] overrides) => Insert(
+        "payment_authorizations",
+        new()
+        {
+            ["id"] = "gen_random_uuid()",
+            ["user_id"] = $"'{MigratedDatabase.UserId}'",
+            ["type"] = "'Withdrawal'",
+            ["source_account_id"] = $"'{MigratedDatabase.AccountId}'",
+            ["destination_account_id"] = "NULL",
+            ["recipient_masked_name"] = "NULL",
+            ["amount"] = "100.00",
+            ["currency"] = "'TRY'",
+            ["description"] = "NULL",
+            ["details_hash"] = "decode(repeat('00', 32), 'hex')",
+            ["hash_version"] = "1",
+            ["created_at"] = "now()",
+            ["expires_at"] = "now() + interval '5 minutes'",
+            ["consumed_at"] = "NULL",
+        },
+        overrides);
+
+    /// <summary>A pending deposit.</summary>
+    public static string Transaction(params (string Column, string Sql)[] overrides) => Insert(
+        "transactions",
+        new()
+        {
+            ["id"] = "gen_random_uuid()",
+            ["reference_number"] = "'TRX-20261201-' || upper(translate(left(gen_random_uuid()::text, 13), '-', ''))",
+            ["type"] = "'Deposit'",
+            ["status"] = "'Pending'",
+            ["initiated_by_user_id"] = $"'{MigratedDatabase.UserId}'",
+            ["authorization_id"] = "NULL",
+            ["idempotency_key"] = "gen_random_uuid()::text",
+            ["request_hash"] = "decode(repeat('00', 32), 'hex')",
+            ["hash_version"] = "1",
+            ["source_account_id"] = "NULL",
+            ["destination_account_id"] = $"'{MigratedDatabase.AccountId}'",
+            ["amount"] = "100.00",
+            ["currency"] = "'TRY'",
+            ["description"] = "NULL",
+            ["error_code"] = "NULL",
+            ["created_at"] = "now()",
+            ["completed_at"] = "NULL",
+        },
+        overrides);
+
+    /// <summary>The customer's half of a deposit. It needs a transaction.</summary>
+    public static string LedgerEntry(params (string Column, string Sql)[] overrides) => Insert(
+        "ledger_entries",
+        new()
+        {
+            ["id"] = "gen_random_uuid()",
+            ["transaction_id"] = "gen_random_uuid()",
+            ["account_id"] = $"'{MigratedDatabase.AccountId}'",
+            ["direction"] = "'Credit'",
+            ["amount"] = "100.00",
+            ["balance_after"] = "100.00",
+            ["account_version"] = "1",
+            ["posted_at"] = "now()",
+        },
+        overrides);
+
     private static string Insert(
         string table, Dictionary<string, string> values, (string Column, string Sql)[] overrides)
     {

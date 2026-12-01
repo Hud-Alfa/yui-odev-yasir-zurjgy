@@ -13,19 +13,13 @@ public readonly record struct Money
     /// <remarks><c>default(Money)</c> is a valid zero amount.</remarks>
     public decimal Amount { get; }
 
-    public static Money From(decimal amount)
-    {
-        // Numeric comparison: 10.500m passes, 10.005m does not.
-        if (decimal.Round(amount, 2) != amount)
-        {
-            throw new ArgumentOutOfRangeException(nameof(amount), amount, "Amount has more than 2 decimal places.");
-        }
+    // Numeric comparison: 10.500m passes, 10.005m does not.
+    public static bool IsValid(decimal amount) =>
+        decimal.Round(amount, 2) == amount && Math.Abs(amount) <= MaxAbsoluteValue;
 
-        if (Math.Abs(amount) > MaxAbsoluteValue)
-        {
-            throw new ArgumentOutOfRangeException(nameof(amount), amount, "Amount exceeds numeric(19,2).");
-        }
-
-        return new Money(amount);
-    }
+    public static Money From(decimal amount) =>
+        IsValid(amount)
+            ? new Money(amount)
+            : throw new ArgumentOutOfRangeException(
+                nameof(amount), amount, "Amount has more than 2 decimal places or exceeds numeric(19,2).");
 }

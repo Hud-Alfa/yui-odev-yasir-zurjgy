@@ -269,6 +269,282 @@ namespace PaySync.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PaySync.Domain.Payments.LedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<long?>("AccountVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("account_version");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("numeric(19,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal?>("BalanceAfter")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("numeric(19,2)")
+                        .HasColumnName("balance_after");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("direction");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ledger_entries");
+
+                    b.HasIndex("AccountId", "AccountVersion")
+                        .IsUnique()
+                        .HasDatabaseName("uq_ledger_entries_account_id_account_version");
+
+                    b.HasIndex("TransactionId", "Direction")
+                        .IsUnique()
+                        .HasDatabaseName("uq_ledger_entries_transaction_id_direction");
+
+                    b.ToTable("ledger_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ledger_entries_account_version", "account_version IS NULL OR account_version > 0");
+
+                            t.HasCheckConstraint("ck_ledger_entries_amount", "amount > 0 AND amount <> 'NaN'::numeric");
+
+                            t.HasCheckConstraint("ck_ledger_entries_balance_after", "balance_after IS NULL OR (balance_after >= 0 AND balance_after <> 'NaN'::numeric)");
+
+                            t.HasCheckConstraint("ck_ledger_entries_customer_fields", "num_nonnulls(balance_after, account_version) IN (0, 2)");
+
+                            t.HasCheckConstraint("ck_ledger_entries_direction", "direction IN ('Debit', 'Credit')");
+                        });
+                });
+
+            modelBuilder.Entity("PaySync.Domain.Payments.PaymentAuthorization", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("numeric(19,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("DestinationAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("destination_account_id");
+
+                    b.Property<byte[]>("DetailsHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("details_hash");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<short>("HashVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("hash_version");
+
+                    b.Property<string>("RecipientMaskedName")
+                        .HasMaxLength(210)
+                        .HasColumnType("character varying(210)")
+                        .HasColumnName("recipient_masked_name");
+
+                    b.Property<Guid>("SourceAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_account_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payment_authorizations");
+
+                    b.ToTable("payment_authorizations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_authorizations_amount", "amount > 0 AND amount <> 'NaN'::numeric");
+
+                            t.HasCheckConstraint("ck_payment_authorizations_consumed_at", "consumed_at IS NULL OR consumed_at < expires_at");
+
+                            t.HasCheckConstraint("ck_payment_authorizations_currency", "currency = 'TRY'");
+
+                            t.HasCheckConstraint("ck_payment_authorizations_details_hash", "octet_length(details_hash) = 32");
+
+                            t.HasCheckConstraint("ck_payment_authorizations_expires_at", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_payment_authorizations_hash_version", "hash_version = 1");
+
+                            t.HasCheckConstraint("ck_payment_authorizations_type", "type IN ('Withdrawal', 'Transfer')");
+
+                            t.HasCheckConstraint("ck_payment_authorizations_type_fields", "(type = 'Withdrawal' AND destination_account_id IS NULL AND recipient_masked_name IS NULL) OR (type = 'Transfer' AND destination_account_id IS NOT NULL AND destination_account_id <> source_account_id AND recipient_masked_name IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("PaySync.Domain.Payments.Transaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("numeric(19,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("AuthorizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("authorization_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("DestinationAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("destination_account_id");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("error_code");
+
+                    b.Property<short>("HashVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("hash_version");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid>("InitiatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("initiated_by_user_id");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)")
+                        .HasColumnName("reference_number");
+
+                    b.Property<byte[]>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("request_hash");
+
+                    b.Property<Guid?>("SourceAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_account_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_transactions");
+
+                    b.HasIndex("AuthorizationId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_transactions_authorization_id");
+
+                    b.HasIndex("ReferenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("uq_transactions_reference_number");
+
+                    b.HasIndex("CreatedAt", "Id")
+                        .HasDatabaseName("ix_transactions_pending_created_at_id")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("InitiatedByUserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("uq_transactions_initiated_by_user_id_idempotency_key");
+
+                    b.ToTable("transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_transactions_amount", "amount > 0 AND amount <> 'NaN'::numeric");
+
+                            t.HasCheckConstraint("ck_transactions_currency", "currency = 'TRY'");
+
+                            t.HasCheckConstraint("ck_transactions_hash_version", "hash_version = 1");
+
+                            t.HasCheckConstraint("ck_transactions_reference_number", "reference_number COLLATE \"C\" ~ '^TRX-[0-9]{8}-[0-9A-HJKMNP-TV-Z]{12}$'");
+
+                            t.HasCheckConstraint("ck_transactions_request_hash", "octet_length(request_hash) = 32");
+
+                            t.HasCheckConstraint("ck_transactions_status", "status IN ('Pending', 'Succeeded', 'Failed')");
+
+                            t.HasCheckConstraint("ck_transactions_status_fields", "(status = 'Pending' AND completed_at IS NULL AND error_code IS NULL) OR (status = 'Succeeded' AND completed_at IS NOT NULL AND error_code IS NULL) OR (status = 'Failed' AND completed_at IS NOT NULL AND error_code IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_transactions_type", "type IN ('Deposit', 'Withdrawal', 'Transfer')");
+
+                            t.HasCheckConstraint("ck_transactions_type_accounts", "(type = 'Deposit' AND source_account_id IS NULL AND destination_account_id IS NOT NULL) OR (type = 'Withdrawal' AND source_account_id IS NOT NULL AND destination_account_id IS NULL) OR (type = 'Transfer' AND source_account_id IS NOT NULL AND destination_account_id IS NOT NULL AND source_account_id <> destination_account_id)");
+
+                            t.HasCheckConstraint("ck_transactions_type_request", "(type = 'Deposit' AND authorization_id IS NULL AND idempotency_key IS NOT NULL AND idempotency_key COLLATE \"C\" ~ '^[!-~]{1,64}$') OR (type IN ('Withdrawal', 'Transfer') AND authorization_id IS NOT NULL AND idempotency_key IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("PaySync.Infrastructure.Auditing.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -619,6 +895,74 @@ namespace PaySync.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_accounts_customers_customer_id");
+                });
+
+            modelBuilder.Entity("PaySync.Domain.Payments.LedgerEntry", b =>
+                {
+                    b.HasOne("PaySync.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ledger_entries_accounts_account_id");
+
+                    b.HasOne("PaySync.Domain.Payments.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ledger_entries_transactions_transaction_id");
+                });
+
+            modelBuilder.Entity("PaySync.Domain.Payments.PaymentAuthorization", b =>
+                {
+                    b.HasOne("PaySync.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DestinationAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payment_authorizations_accounts_destination_account_id");
+
+                    b.HasOne("PaySync.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("SourceAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_authorizations_accounts_source_account_id");
+
+                    b.HasOne("PaySync.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payment_authorizations_users_user_id");
+                });
+
+            modelBuilder.Entity("PaySync.Domain.Payments.Transaction", b =>
+                {
+                    b.HasOne("PaySync.Domain.Payments.PaymentAuthorization", null)
+                        .WithOne()
+                        .HasForeignKey("PaySync.Domain.Payments.Transaction", "AuthorizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transactions_payment_authorizations_authorization_id");
+
+                    b.HasOne("PaySync.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DestinationAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transactions_accounts_destination_account_id");
+
+                    b.HasOne("PaySync.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("InitiatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transactions_users_initiated_by_user_id");
+
+                    b.HasOne("PaySync.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("SourceAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transactions_accounts_source_account_id");
                 });
 
             modelBuilder.Entity("PaySync.Infrastructure.Auditing.AuditLog", b =>

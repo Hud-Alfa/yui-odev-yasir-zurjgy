@@ -33,6 +33,7 @@ public class DatabaseRoleTests(MigratedDatabase db) : IClassFixture<MigratedData
     [InlineData("verification_codes", null, "consumed_at,failed_attempts,invalidated_at")]
     [InlineData("pin_credentials", null, "changed_at,failed_attempts,locked_at,pin_hash,pin_key_id")]
     [InlineData("audit_logs", null, "")]
+    [InlineData("ledger_entries", null, "")]
     public async Task App_can_update_only_the_allowed_columns(string table, string? id, string allowed)
     {
         await using var session = await db.AsAppAsync();
@@ -62,6 +63,58 @@ public class DatabaseRoleTests(MigratedDatabase db) : IClassFixture<MigratedData
                 Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await session.FailsAsync(update)).SqlState);
             }
         }
+    }
+
+    // A trigger rejects an update that changes nothing here, so this one matches no row.
+    // PostgreSQL checks the privileges anyway.
+    [Theory]
+    [InlineData("payment_authorizations", "consumed_at")]
+    [InlineData("transactions", "completed_at,error_code,status")]
+    public async Task App_can_update_only_the_allowed_payment_columns(string table, string allowed)
+    {
+        await using var session = await db.AsAppAsync();
+        var columns = await session.QueryAsync(
+            $"""
+            SELECT attname::text FROM pg_attribute
+            WHERE attrelid = '{table}'::regclass AND attnum > 0 AND NOT attisdropped
+            ORDER BY attname::text COLLATE "C"
+            """);
+        var allowedColumns = allowed.Split(',');
+        Assert.Equal(allowedColumns, columns.Intersect(allowedColumns));
+
+        foreach (var column in columns)
+        {
+            var update = $"UPDATE {table} SET {column} = {column} WHERE false";
+            if (allowedColumns.Contains(column))
+            {
+                Assert.Equal(0, await session.ExecuteAsync(update));
+            }
+            else
+            {
+                Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await session.FailsAsync(update)).SqlState);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("UPDATE ledger_entries SET amount = 1")]
+    [InlineData("DELETE FROM ledger_entries")]
+    [InlineData("TRUNCATE ledger_entries")]
+    [InlineData("UPDATE transactions SET amount = 1")]
+    [InlineData("DELETE FROM transactions")]
+    [InlineData("TRUNCATE transactions CASCADE")]
+    [InlineData("UPDATE payment_authorizations SET amount = 1")]
+    [InlineData("DELETE FROM payment_authorizations")]
+    [InlineData("TRUNCATE payment_authorizations CASCADE")]
+    [InlineData("ALTER TABLE ledger_entries DISABLE TRIGGER ALL")]
+    [InlineData("DROP TRIGGER check_transaction_posting ON transactions")]
+    [InlineData("DROP FUNCTION check_transaction_posting() CASCADE")]
+    [InlineData("SET session_replication_role = replica")]
+    public async Task App_is_denied_on_payment_tables(string sql)
+    {
+        await using var session = await db.AsAppAsync();
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await session.FailsAsync(sql)).SqlState);
     }
 
     [Theory]

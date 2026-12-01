@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using PaySync.Domain.Accounts;
 using PaySync.Domain.Customers;
+using PaySync.Domain.Payments;
 using PaySync.Infrastructure.Auditing;
 using PaySync.Infrastructure.Identity;
 
@@ -20,6 +21,12 @@ public sealed class PaySyncDbContext(DbContextOptions<PaySyncDbContext> options)
     public DbSet<VerificationCode> VerificationCodes => Set<VerificationCode>();
 
     public DbSet<PinCredential> PinCredentials => Set<PinCredential>();
+
+    public DbSet<PaymentAuthorization> PaymentAuthorizations => Set<PaymentAuthorization>();
+
+    public DbSet<Transaction> Transactions => Set<Transaction>();
+
+    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 

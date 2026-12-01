@@ -17,6 +17,12 @@ public class CanonicalEncodingTests
     }
 
     [Fact]
+    public void Null_differs_from_an_empty_field() =>
+        Assert.Equal(
+            "FFFFFFFF" + "00000000" + "00000001" + "61",
+            Convert.ToHexString(CanonicalEncoding.Encode(null, "", "a")));
+
+    [Fact]
     public void Moving_a_character_to_the_next_field_changes_the_result() =>
         Assert.NotEqual(CanonicalEncoding.Encode("ab", "c"), CanonicalEncoding.Encode("a", "bc"));
 }

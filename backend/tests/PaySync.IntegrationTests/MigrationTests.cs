@@ -20,11 +20,18 @@ public class MigrationTests
         "__EFMigrationsHistory paysync_migrator",
         "accounts paysync_migrator",
         "audit_logs paysync_migrator",
+        "check_transaction_posting paysync_migrator",
         "customers paysync_migrator",
         "guard_closed_account paysync_migrator",
+        "guard_payment_authorization paysync_migrator",
+        "guard_transaction paysync_migrator",
+        "ledger_entries paysync_migrator",
+        "payment_authorizations paysync_migrator",
         "pin_credentials paysync_migrator",
         "reject_mutation paysync_migrator",
+        "reject_removal paysync_migrator",
         "sessions paysync_migrator",
+        "transactions paysync_migrator",
         "user_claims paysync_migrator",
         "user_logins paysync_migrator",
         "user_tokens paysync_migrator",
@@ -70,7 +77,49 @@ public class MigrationTests
     }
 
     [Fact]
-    public async Task Second_migration_creates_only_the_planned_indexes()
+    public async Task Third_migration_keeps_existing_data_and_can_be_undone()
+    {
+        await using var database = await TestDatabase.CreateAsync(Ct);
+        await using var context = database.CreateMigratorContext();
+        await context.Database.MigrateAsync("IdentitySessionsPinAudit", Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.Customer(), Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.Account(), Ct);
+        await context.Database.ExecuteSqlRawAsync(Rows.User(), Ct);
+        var before = await StateAsync();
+
+        await context.Database.MigrateAsync(Ct);
+        Assert.Equal(MigratedObjects, await OwnersAsync(database));
+        await context.Database.ExecuteSqlRawAsync(Rows.Transaction(), Ct);
+
+        await context.Database.MigrateAsync("IdentitySessionsPinAudit", Ct);
+        Assert.Equal(before, await StateAsync());
+
+        await context.Database.MigrateAsync(Ct);
+        Assert.Equal(MigratedObjects, await OwnersAsync(database));
+        Assert.Equal(["0"], await QueryAsync(database, "SELECT count(*) FROM transactions"));
+
+        async Task<List<string>> StateAsync() =>
+            [
+                .. await OwnersAsync(database),
+                .. await QueryAsync(
+                    database,
+                    """
+                    SELECT concat_ws(' ', proname, proconfig) FROM pg_proc
+                    WHERE pronamespace = 'public'::regnamespace ORDER BY proname
+                    """),
+                .. await QueryAsync(
+                    database,
+                    """
+                    SELECT c::text FROM customers c
+                    UNION ALL SELECT a::text FROM accounts a
+                    UNION ALL SELECT u::text FROM users u
+                    ORDER BY 1
+                    """),
+            ];
+    }
+
+    [Fact]
+    public async Task Migrations_create_only_the_planned_indexes()
     {
         await using var database = await TestDatabase.CreateAsync(Ct);
         await using var context = database.CreateMigratorContext();
@@ -82,8 +131,17 @@ public class MigrationTests
                 "customers ix_customers_status_created_at_id",
                 "customers pk_customers",
                 "customers uq_customers_customer_number",
+                "ledger_entries pk_ledger_entries",
+                "ledger_entries uq_ledger_entries_account_id_account_version",
+                "ledger_entries uq_ledger_entries_transaction_id_direction",
+                "payment_authorizations pk_payment_authorizations",
                 "pin_credentials pk_pin_credentials",
                 "sessions pk_sessions",
+                "transactions ix_transactions_pending_created_at_id",
+                "transactions pk_transactions",
+                "transactions uq_transactions_authorization_id",
+                "transactions uq_transactions_initiated_by_user_id_idempotency_key",
+                "transactions uq_transactions_reference_number",
                 "user_claims ix_user_claims_user_id",
                 "user_claims pk_user_claims",
                 "user_logins ix_user_logins_user_id",
@@ -106,7 +164,7 @@ public class MigrationTests
     }
 
     [Fact]
-    public async Task Second_migration_restricts_deletes_and_fixes_the_search_path_of_its_function()
+    public async Task Migrations_restrict_deletes_and_fix_the_search_path_of_every_function()
     {
         await using var database = await TestDatabase.CreateAsync(Ct);
         await using var context = database.CreateMigratorContext();
@@ -115,8 +173,18 @@ public class MigrationTests
         // 'r' is ON DELETE RESTRICT.
         Assert.Equal(["r"], await QueryAsync(
             database, "SELECT DISTINCT confdeltype::text FROM pg_constraint WHERE contype = 'f'"));
-        Assert.Equal(["search_path=pg_catalog, pg_temp"], await QueryAsync(
-            database, "SELECT array_to_string(proconfig, ';') FROM pg_proc WHERE proname = 'reject_mutation'"));
+        var functions = MigratedObjects.Select(o => o.Split(' ')[0])
+            .Where(name => name.StartsWith("guard_", StringComparison.Ordinal)
+                || name.StartsWith("reject_", StringComparison.Ordinal)
+                || name.StartsWith("check_", StringComparison.Ordinal));
+        Assert.Equal(
+            functions.Select(name => $"{name} search_path=pg_catalog, pg_temp"),
+            (await QueryAsync(
+                database,
+                """
+                SELECT proname || ' ' || coalesce(array_to_string(proconfig, ';'), '') FROM pg_proc
+                WHERE pronamespace = 'public'::regnamespace
+                """)).Order(StringComparer.Ordinal));
     }
 
     [Fact]

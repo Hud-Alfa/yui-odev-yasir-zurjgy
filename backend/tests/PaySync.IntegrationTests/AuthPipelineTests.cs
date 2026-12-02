@@ -66,6 +66,8 @@ public sealed class AuthPipelineTests(AuthDatabase db) : IClassFixture<AuthDatab
     public async ValueTask DisposeAsync()
     {
         _http.Dispose();
+        // Yoksa host, PaymentRecovery'nin iptalini "BackgroundService failed" diye loglar.
+        await _app.StopAsync(CancellationToken.None);
         await _app.DisposeAsync();
     }
 

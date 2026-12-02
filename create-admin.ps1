@@ -1,6 +1,7 @@
-# Geliştirme veritabanında ilk admin'i oluşturur; önce migrate işini çalıştırın. Parola gizli girilir ve
+# Geliştirme veritabanında (-Release ile teslim yığınında) ilk admin'i oluşturur; önce migrate işini çalıştırın. Parola gizli girilir ve
 # container'a stdin ile ulaşır: komut satırında, container yapılandırmasında, dosyada ve logda görünmez.
 # Container içinde ortam değişkenini yalnızca Api alır.
+param([switch]$Release)
 $ErrorActionPreference = 'Stop'
 $exit = 1
 $pointer = [IntPtr]::Zero
@@ -16,8 +17,9 @@ try {
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(
         [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)))
 
-    # compose.yaml e-posta değişkenini değersiz yazar, bu yüzden burada değer geçirilmez.
-    $encoded | docker compose -f (Join-Path $PSScriptRoot 'compose.yaml') run --rm -T create-admin
+    # Compose dosyaları e-posta değişkenini değersiz yazar, bu yüzden burada değer geçirilmez.
+    $file = if ($Release) { 'compose.release.yaml' } else { 'compose.yaml' }
+    $encoded | docker compose -f (Join-Path $PSScriptRoot $file) run --rm -T create-admin
     $exit = $LASTEXITCODE
 }
 finally {

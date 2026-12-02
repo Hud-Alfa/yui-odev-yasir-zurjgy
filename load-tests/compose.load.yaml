@@ -1,0 +1,30 @@
+# Yalnızca yerel yük ortamı; compose.release.yaml üstüne eklenir (bkz. run.ps1, proje adı paysync-load).
+# Rate limit ölçümü boğmasın diye burada yükseltilir; teslim ayarı değişmez.
+services:
+  api:
+    environment:
+      RateLimits__PerIpPerMinute: "100000"
+      RateLimits__PerUserPerMinute: "100000"
+    # Dışarıya port açılmaz; k6 yığının ağından erişir. Teslim yığınıyla port çakışması olmaz.
+    ports: !reset []
+  web:
+    ports: !reset []
+  mailpit:
+    ports: !reset []
+  k6:
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    profiles: [load]
+    networks: [default, mail]
+    volumes:
+      - ./load-tests/load.js:/scripts/load.js:ro
+    environment:
+      K6_NO_USAGE_REPORT: "true"
+      USERS:
+      SECONDS:
+      # Değer yok: ortamdan olduğu gibi alınır; run.ps1 rastgele üretir.
+      ADMIN_EMAIL:
+      ADMIN_PASSWORD:
+      USER_PASSWORD:
+    depends_on:
+      api:
+        condition: service_healthy

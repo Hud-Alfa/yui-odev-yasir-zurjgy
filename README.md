@@ -51,6 +51,26 @@ Start Docker, then run these commands in order from the repository root.
 
 If a port is in use, change it in `.env`, run the failed command again and use the new port in the address. Mailpit catches emails locally and does not deliver them. This setup is for local development only.
 
+#### Release stack
+
+The release stack runs the built images instead of the development setup: PostgreSQL, a one-time migration job, the API (production mode, non-root, no SDK), the web app (static files served by non-root nginx) and Mailpit. Run the commands from the repository root. If you have no `.env` yet, create it with step 1 above. The stack uses its own project name, `paysync-release`, and its own database volume, so it does not touch the development database.
+
+1. Build and start everything. The first run builds the images and can take a few minutes.
+
+   ```powershell
+   docker compose -f compose.release.yaml up -d --build --wait
+   ```
+
+2. On the first start the stack creates a demo admin if there is no admin yet; later starts leave it alone. Sign in to the web app with `admin@example.com` and the password `adminşifresi`. These defaults are for local testing only: for a real setup, set `PAYSYNC_DEMO_ADMIN_EMAIL` and `PAYSYNC_DEMO_ADMIN_PASSWORD` in `.env` before the first start. The admin approves new customers on the admin screen of the web app.
+
+| Page | Address |
+|---|---|
+| Web app | http://localhost:8188 |
+| API readiness check | http://localhost:8180/health/ready |
+| Mailpit (verification codes) | http://localhost:8126 |
+
+Use `localhost`, not `127.0.0.1`, in the browser: the API accepts only the exact web address `http://localhost:8188`. Scalar and `/openapi/v1.json` are off in this stack and answer 404. The ports listen on 127.0.0.1 only and the connection is plain HTTP, so this is not an internet-facing setup. To change a port, set `PAYSYNC_RELEASE_WEB_PORT`, `PAYSYNC_RELEASE_API_PORT` or `PAYSYNC_RELEASE_MAILPIT_PORT` in `.env` and run step 1 again (the web app is rebuilt with the new API address). Stop it with `docker compose -f compose.release.yaml down`; adding `-v` also deletes its database.
+
 #### Stop and start again
 
 Stop the containers and keep the database. Adding `-v` also deletes the database.
@@ -72,6 +92,16 @@ This command builds the code, runs all backend tests and checks the formatting. 
 ```powershell
 .\test.ps1
 ```
+
+#### Load test
+
+This measures transfers through the release images with [k6](https://k6.io) in a container. It runs in a separate project (`paysync-load`) with its own database, which the script removes at the end. It needs the `.env` from the run steps. The rate limits are raised for this run only; the release stack keeps its defaults. Results and the hardware they were measured on are in `load-tests/RESULTS.md`.
+
+```powershell
+.\load-tests\run.ps1
+```
+
+Optional: `-Users 40 -Seconds 120` sets the number of customers and the length of each of the two scenarios. `-Keep` keeps the load project for inspection; remove it with `docker compose -p paysync-load -f compose.release.yaml -f load-tests/compose.load.yaml down -v`.
 
 ### Frontend
 
@@ -156,6 +186,26 @@ Docker'ı başlatın, ardından komutları projenin ana klasöründe sırayla ç
 
 Bir port kullanılıyorsa `.env` içinde değiştirin, hata veren komutu yeniden çalıştırın ve adreste yeni portu kullanın. Mailpit e-postaları yerelde yakalar, gerçek adreslere göndermez. Bu kurulum yalnızca yerel geliştirme içindir.
 
+#### Teslim yığını
+
+Teslim yığını geliştirme düzeninin yerine derlenmiş imajları çalıştırır: PostgreSQL, tek seferlik migration işi, API (production modunda, root olmayan kullanıcıyla, SDK'sız), web arayüzü (root olmayan nginx ile sunulan statik dosyalar) ve Mailpit. Komutları projenin ana klasöründe çalıştırın. Henüz `.env` yoksa yukarıdaki 1. adımla oluşturun. Yığın kendi proje adını (`paysync-release`) ve kendi veritabanı volume'unu kullanır, geliştirme veritabanına dokunmaz.
+
+1. Her şeyi derleyin ve başlatın. İlk çalıştırmada imajlar derlenir, birkaç dakika sürebilir.
+
+   ```powershell
+   docker compose -f compose.release.yaml up -d --build --wait
+   ```
+
+2. Yığın ilk açılışta admin yoksa bir demo admin oluşturur; sonraki açılışlarda ona dokunmaz. Web arayüzüne `admin@example.com` ve `adminşifresi` parolasıyla girin. Bu varsayılanlar yalnızca yerel deneme içindir: gerçek bir kurulumda ilk açılıştan önce `.env` içinde `PAYSYNC_DEMO_ADMIN_EMAIL` ve `PAYSYNC_DEMO_ADMIN_PASSWORD` değerlerini değiştirin. Admin, yeni müşterileri web arayüzündeki admin ekranından onaylar.
+
+| Sayfa | Adres |
+|---|---|
+| Web arayüzü | http://localhost:8188 |
+| API hazır olma kontrolü | http://localhost:8180/health/ready |
+| Mailpit (doğrulama kodları) | http://localhost:8126 |
+
+Tarayıcıda `127.0.0.1` değil `localhost` kullanın: API yalnızca `http://localhost:8188` web adresine izin verir. Scalar ve `/openapi/v1.json` bu yığında kapalıdır, 404 döner. Portlar yalnızca 127.0.0.1'de dinler ve bağlantı düz HTTP'dir; internete açık bir kurulum değildir. Bir portu değiştirmek için `.env` içinde `PAYSYNC_RELEASE_WEB_PORT`, `PAYSYNC_RELEASE_API_PORT` veya `PAYSYNC_RELEASE_MAILPIT_PORT` ayarlayıp 1. adımı yeniden çalıştırın (web arayüzü yeni API adresiyle yeniden derlenir). `docker compose -f compose.release.yaml down` ile durdurun; `-v` eklerseniz veritabanı da silinir.
+
 #### Durdurma ve yeniden başlatma
 
 Aşağıdaki komut container'ları durdurur, veritabanını korur. Komuta `-v` eklerseniz veritabanı da silinir.
@@ -177,6 +227,16 @@ Bu komut kodu derler, bütün backend testlerini çalıştırır ve kod biçimin
 ```powershell
 .\test.ps1
 ```
+
+#### Yük testi
+
+Bu test, transferleri teslim imajlarıyla ve container içinde [k6](https://k6.io) ile ölçer. Ayrı bir projede (`paysync-load`) ve kendi veritabanında çalışır, betik sonunda bunları siler. Çalıştırma adımlarındaki `.env` gerekir. Rate limit'ler yalnızca bu koşuda yükseltilir; teslim yığını varsayılanlarında kalır. Sonuçlar ve ölçüldükleri donanım `load-tests/RESULTS.md` içindedir.
+
+```powershell
+.\load-tests\run.ps1
+```
+
+İsteğe bağlı: `-Users 40 -Seconds 120` müşteri sayısını ve iki senaryonun her birinin süresini belirler. `-Keep` yük projesini incelemek için bırakır; silmek için `docker compose -p paysync-load -f compose.release.yaml -f load-tests/compose.load.yaml down -v`.
 
 ### Frontend
 

@@ -4,3 +4,5 @@
 # Run or read inside Linux containers.
 *.sh text eol=lf
 *.sql text eol=lf
+*.conf text eol=lf
+Dockerfile text eol=lf

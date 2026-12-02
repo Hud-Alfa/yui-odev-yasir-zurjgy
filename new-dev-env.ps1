@@ -2,7 +2,7 @@
 # değiştirmez ve hiçbir değeri yazdırmaz. Yeni dosyayı yalnızca mevcut kullanıcı açabilir.
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $PSScriptRoot '.env'
-$volume = 'paysync_db-data'
+$volumeNames = 'paysync_db-data', 'paysync-release_db-data'
 
 if (Test-Path -LiteralPath $target) {
     Write-Host '.env already exists. Nothing was changed.'
@@ -12,12 +12,13 @@ if (Test-Path -LiteralPath $target) {
 # Parolalar volume oluşturulurken içine yazılır; yenileri ona uymaz.
 $volumes = docker volume ls --format '{{.Name}}'
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Docker did not answer, so it is unknown whether the volume $volume exists. Nothing was created."
+    Write-Host 'Docker did not answer, so it is unknown whether the database volumes exist. Nothing was created.'
     exit 1
 }
 
-if ($volumes -ccontains $volume) {
-    Write-Host "The volume $volume already exists and needs the passwords it was created with."
+$existing = @($volumeNames | Where-Object { $volumes -ccontains $_ })
+if ($existing) {
+    Write-Host "The volume $($existing -join ', ') already exists and needs the passwords it was created with."
     Write-Host 'Restore the old .env, or remove the volume yourself if you do not need its data. Nothing was created.'
     exit 1
 }

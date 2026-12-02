@@ -1,0 +1,183 @@
+# Teslim yığını: PostgreSQL, tek seferlik migration, API, web arayüzü, Mailpit.
+# Secret'lar .env'den gelir (./new-dev-env.ps1). Portlar yalnızca 127.0.0.1'de yayınlanır.
+# Kullanım: docker compose -f compose.release.yaml up -d --build --wait
+# Scalar ve /openapi/v1.json Production'da kapalıdır (404).
+name: paysync-release
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+
+x-api-build: &api-build
+  context: ./backend
+  target: api
+
+x-app-database: &app-database
+  ConnectionStrings__PaySync: Host=db;Database=paysync;Username=paysync_app
+  # Npgsql PGPASSWORD'ü okur, parola için bağlantı dizesi kaçışı gerekmez.
+  PGPASSWORD: ${PAYSYNC_APP_PASSWORD:?set it in .env}
+
+services:
+  db:
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: paysync
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      # İmaj, belirtilmedikçe container içinden gelen bağlantılara güvenir.
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+      PAYSYNC_MIGRATOR_PASSWORD: ${PAYSYNC_MIGRATOR_PASSWORD:?set it in .env}
+      PAYSYNC_APP_PASSWORD: ${PAYSYNC_APP_PASSWORD:?set it in .env}
+    # Port yayınlanmaz; yalnızca yığının içinden erişilir.
+    volumes:
+      # PostgreSQL 18 imajları verisini bu yolun altındaki sürümlü dizinde tutar.
+      - db-data:/var/lib/postgresql
+      - ./backend/db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Bilerek TCP: init script'lerini çalıştıran sunucu yalnızca Unix soketini dinler.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Tek seferlik: migration'ları uygular ve çıkar.
+  migrate:
+    <<: *hardened
+    image: paysync-migrate:1.0.0
+    build:
+      context: ./backend
+      target: migrate
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      PAYSYNC_MIGRATOR_CONNECTION: Host=db;Database=paysync;Username=paysync_migrator
+      PGPASSWORD: ${PAYSYNC_MIGRATOR_PASSWORD:?set it in .env}
+
+  api:
+    <<: *hardened
+    image: paysync-api:1.0.0
+    build: *api-build
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 1g
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      demo-admin:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    environment:
+      <<: *app-database
+      HOME: /tmp
+      Jwt__SigningKey: ${PAYSYNC_JWT_KEY:?set it in .env}
+      CodeKeys__Keys__k1: ${PAYSYNC_CODE_KEY:?set it in .env}
+      PinKeys__Keys__k1: ${PAYSYNC_PIN_KEY:?set it in .env}
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+      # Yalnızca web'in tam adresi; web portu değişirse web yeniden derlenmez, yalnızca bu değişir.
+      Cors__AllowedOrigins__0: http://localhost:${PAYSYNC_RELEASE_WEB_PORT:-8188}
+    networks: [default, mail]
+    ports:
+      - "127.0.0.1:${PAYSYNC_RELEASE_API_PORT:-8180}:8080"
+    healthcheck:
+      # Imajda curl yok; bash'in /dev/tcp'si yeterli.
+      test:
+        - CMD
+        - bash
+        - -c
+        - |-
+          exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\r\nHost: x\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
+      interval: 10s
+      # Veritabanı kontrolünün kendisi 3 saniye sürebilir.
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+      start_interval: 3s
+
+  web:
+    <<: *hardened
+    image: paysync-web:1.0.0
+    build:
+      context: ./frontend
+      args:
+        # Tarayıcının API'ye erişeceği adres; pakete girer, secret konmaz.
+        VITE_API_URL: http://localhost:${PAYSYNC_RELEASE_API_PORT:-8180}
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    mem_limit: 128m
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PAYSYNC_RELEASE_WEB_PORT:-8188}:8080"
+
+  # Her e-postayı yakalar, hiçbirini iletmez: ayarları olmadan relay ve forward kapalı kalır.
+  mailpit:
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 128m
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_SMTP_DISABLE_RDNS: "true"
+      MP_BLOCK_REMOTE_CSS_AND_FONTS: "true"
+      # Başka sitelerin DNS rebinding ile e-postaları okumasını engeller.
+      MP_ALLOWED_HOSTS: localhost
+    networks: [mail]
+    ports:
+      - "127.0.0.1:${PAYSYNC_RELEASE_MAILPIT_PORT:-8126}:8025"
+
+  # Tek seferlik: admin yoksa demo admin'i oluşturur, varsa hiçbir şey yapmaz.
+  # Varsayılan parola herkesçe bilinir; yalnızca yerel deneme içindir, gerçek kurulumda .env'de değiştirin.
+  demo-admin:
+    <<: *hardened
+    image: paysync-api:1.0.0
+    build: *api-build
+    restart: "no"
+    entrypoint: ["bash", "/app/create-admin.sh", "--if-missing"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *app-database
+      HOME: /tmp
+      PAYSYNC_ADMIN_EMAIL: ${PAYSYNC_DEMO_ADMIN_EMAIL:-admin@example.com}
+      PAYSYNC_ADMIN_PASSWORD: ${PAYSYNC_DEMO_ADMIN_PASSWORD:-adminşifresi}
+
+  create-admin:
+    <<: *hardened
+    image: paysync-api:1.0.0
+    build: *api-build
+    profiles: [tools]
+    entrypoint: ["bash", "/app/create-admin.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *app-database
+      HOME: /tmp
+      # Değer yok: ortamdan olduğu gibi alınır. Parola stdin'den okunur.
+      PAYSYNC_ADMIN_EMAIL:
+
+networks:
+  mail:
+
+volumes:
+  db-data:

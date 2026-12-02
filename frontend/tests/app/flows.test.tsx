@@ -147,14 +147,18 @@ it('shows the accounts of the customer in API order after sign-in', async () => 
   expect(document.body).not.toHaveTextContent('1.250,50')
 })
 
-it('sends an admin to the admin page without calling customer endpoints', async () => {
-  const api = fakeApi({ ...signIn, 'GET /api/v1/me': reply(200, { userId: 'u-2', email, role: 'Admin' }) })
+it('sends an admin to the pending customers list', async () => {
+  const api = fakeApi({
+    ...signIn,
+    'GET /api/v1/me': reply(200, { userId: 'u-2', email, role: 'Admin' }),
+    'GET /api/v1/customers': reply(200, { items: [], page: 1, pageSize: 100, hasNext: false }),
+  })
   const { router, user } = open('/login')
   await logIn(user)
-  expect(await screen.findByRole('heading', { name: 'Yönetici ekranları bu sürümde yok' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Onay bekleyen müşteri yok' })).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/admin')
   expect(screen.getByRole('button', { name: 'Çıkış yap' })).toBeInTheDocument()
-  expect(api.calls()).toEqual(['POST /api/v1/auth/login', 'GET /api/v1/me'])
+  expect(api.calls()).toEqual(['POST /api/v1/auth/login', 'GET /api/v1/me', 'GET /api/v1/customers'])
 })
 
 it('sends a protected address to sign-in and says that a reload needs a new sign-in', async () => {

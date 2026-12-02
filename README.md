@@ -73,6 +73,15 @@ The release stack runs the built images instead of the development setup: Postgr
 
 Use `localhost`, not `127.0.0.1`, in the browser: the API accepts only the exact web address `http://localhost:8188`. Scalar and `/openapi/v1.json` are off in this stack and answer 404. The ports listen on 127.0.0.1 only and the connection is plain HTTP, so this is not an internet-facing setup. To change a port, set `PAYSYNC_RELEASE_WEB_PORT`, `PAYSYNC_RELEASE_API_PORT` or `PAYSYNC_RELEASE_MAILPIT_PORT` in `.env` and run step 1 again (the web app is rebuilt with the new API address). Stop it with `docker compose -f compose.release.yaml down`; adding `-v` also deletes its database.
 
+**First try in the web app.** The session lives in one browser tab, so sign in as the admin in a second tab or a private window.
+
+1. Open http://localhost:8188 and register a customer. Any address works; the mail stays in Mailpit.
+2. Enter the six-digit code from Mailpit (http://localhost:8126).
+3. In the other tab, sign in as the demo admin and approve the customer on the admin screen.
+4. Sign in as the customer and set a PIN in the settings with your password and a new code from Mailpit.
+5. Open two accounts, deposit money into one and transfer part of it to the other with the PIN.
+6. Check the history, the transaction detail and the reports. To try a transfer to another person, register and approve a second customer.
+
 #### Stop and start again
 
 Stop the containers and keep the database. Adding `-v` also deletes the database.
@@ -209,6 +218,15 @@ Teslim yığını geliştirme düzeninin yerine derlenmiş imajları çalıştı
 | Mailpit (doğrulama kodları) | http://localhost:8126 |
 
 Tarayıcıda `127.0.0.1` değil `localhost` kullanın: API yalnızca `http://localhost:8188` web adresine izin verir. Scalar ve `/openapi/v1.json` bu yığında kapalıdır, 404 döner. Portlar yalnızca 127.0.0.1'de dinler ve bağlantı düz HTTP'dir; internete açık bir kurulum değildir. Bir portu değiştirmek için `.env` içinde `PAYSYNC_RELEASE_WEB_PORT`, `PAYSYNC_RELEASE_API_PORT` veya `PAYSYNC_RELEASE_MAILPIT_PORT` ayarlayıp 1. adımı yeniden çalıştırın (web arayüzü yeni API adresiyle yeniden derlenir). `docker compose -f compose.release.yaml down` ile durdurun; `-v` eklerseniz veritabanı da silinir.
+
+**Web arayüzünde ilk deneme.** Oturum tek bir tarayıcı sekmesinde tutulur; bu yüzden admin olarak ikinci bir sekmede veya gizli pencerede giriş yapın.
+
+1. http://localhost:8188 adresini açın ve bir müşteri kaydedin. Herhangi bir adres olur; e-posta Mailpit'te kalır.
+2. Mailpit'teki (http://localhost:8126) altı haneli kodu girin.
+3. Diğer sekmede demo admin ile giriş yapın ve müşteriyi admin ekranından onaylayın.
+4. Müşteri olarak giriş yapın ve ayarlardan parolanız ile Mailpit'e gelen yeni kodla PIN kurun.
+5. İki hesap açın, birine para yükleyin ve bir kısmını PIN ile diğerine transfer edin.
+6. Geçmişi, işlem detayını ve raporları inceleyin. Başka bir kişiye transferi denemek için ikinci bir müşteri kaydedip onaylayın.
 
 #### Durdurma ve yeniden başlatma
 

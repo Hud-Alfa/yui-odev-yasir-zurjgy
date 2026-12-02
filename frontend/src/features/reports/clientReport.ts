@@ -191,3 +191,13 @@ export function toBars(periods: Period[]): Bar[] {
     outHeight: height(values[index].out),
   }))
 }
+
+/**
+ * Giriş, çıkış ve varsa iç transferi 0 olan dönemleri çıkarır (K56); toplamlar etkilenmez.
+ * Tutarlar kuruş olarak karşılaştırılır; okunamayan tutar gizlenmez.
+ */
+export function activePeriods<T extends { in: string; out: string; internalTransfers?: string }>(periods: T[]): T[] {
+  return periods.filter((period) =>
+    [period.in, period.out, period.internalTransfers ?? '0'].some((amount) => toKurus(amount) !== 0n),
+  )
+}

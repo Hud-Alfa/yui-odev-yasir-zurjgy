@@ -50,7 +50,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: var(--focus-width) solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -59,11 +59,15 @@ button {
   outline: none;
 }
 
-/* Kabuktaki her bölümün ortak kart yüzeyi. */
-.surface {
+/* Kabuktaki her bölümün ortak kart ölçüsü; .frame, rengini GlassPanel'den alan cam kartlar içindir. */
+.surface,
+.frame {
   min-width: 0;
   padding: var(--space-4);
   border-radius: var(--radius-panel);
+}
+
+.surface {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   box-shadow: var(--shadow-surface);
@@ -71,7 +75,8 @@ button {
 
 /* Telefonda yer kazanmak için 16 px; daha geniş ekranda kartlar 20 px iç boşlukla nefes alır. */
 @media (min-width: 640px) {
-  .surface {
+  .surface,
+  .frame {
     padding: var(--space-5);
   }
 }

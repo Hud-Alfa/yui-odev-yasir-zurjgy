@@ -10,6 +10,7 @@ export const texts = {
   shell: {
     skip: 'İçeriğe geç',
     menu: 'Ana menü',
+    sidebar: 'Kenar çubuğu',
     signOut: 'Çıkış yap',
     sections: { home: 'Genel', payments: 'Transfer işlemleri', account: 'Hesabım' },
     role: { Customer: 'Müşteri', Admin: 'Yönetici' },
@@ -206,10 +207,17 @@ export const texts = {
     shortcuts: 'Kısayollar',
     report: 'Raporlar',
     newAccount: 'Yeni hesap',
+    hints: {
+      transfer: 'Başka hesaba',
+      deposit: 'Hesaba ekle',
+      withdrawal: 'Hesaptan al',
+      report: 'Dönem özeti',
+      newAccount: 'TRY hesabı',
+    },
     loading: 'Yükleniyor',
     listFailed: 'Hesap listesi yüklenemedi',
     noAccounts: 'Henüz hesap yok',
-    allHistory: 'Bütün geçmiş',
+    allHistory: 'Tümünü gör',
     truncated: (count: number) => `Hesap başına en yeni ${count} işlem kullanıldı; daha eskiler sayılmadı.`,
   },
   chart: {

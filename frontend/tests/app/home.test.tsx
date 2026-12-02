@@ -112,7 +112,7 @@ it('explains why a suspended customer cannot open an account', async () => {
   expect(within(panel('Kısayollar')).queryByRole('button', { name: 'Yeni hesap' })).not.toBeInTheDocument()
 })
 
-it('removes the old saved layout at start and stores nothing but the theme', async () => {
+it('removes the old saved layout at start and stores nothing but the allowed keys', async () => {
   localStorage.setItem('paysync.home', JSON.stringify({ version: 1, tiles: [{ type: 'month', width: 'full' }] }))
   startTheme()()
   expect(localStorage.getItem('paysync.home')).toBeNull()
@@ -121,5 +121,25 @@ it('removes the old saved layout at start and stores nothing but the theme', asy
   await screen.findAllByRole('article')
   expect(screen.queryByRole('button', { name: 'Düzenle' })).not.toBeInTheDocument()
   for (const name of ['Gelir ve gider', 'Kısayollar', 'Son işlemler']) expect(panel(name)).toBeInTheDocument()
-  expect(Object.keys(localStorage).filter((key) => key !== 'paysync.theme')).toEqual([])
+  expect(Object.keys(localStorage).filter((key) => !['paysync.theme', 'paysync.sidebar'].includes(key))).toEqual([])
+})
+
+it('keeps the panel short: a few recent items, cards for shortcuts and a keyboard-scrollable strip', async () => {
+  const items = ['TX-A', 'TX-B', 'TX-C', 'TX-D'].map((reference) => transaction(reference, { createdAt: now }))
+  home([account('1'), account('2')], { 'GET /api/v1/accounts/1/transactions': reply(200, { items }) })
+  openSignedIn('/accounts')
+  const recent = panel('Son işlemler')
+  await within(recent).findAllByRole('link', { name: /TX-/ })
+  expect(within(recent).getAllByRole('link', { name: /TX-/ })).toHaveLength(3)
+  expect(within(recent).getByRole('link', { name: 'Tümünü gör' })).toHaveAttribute('href', '/history')
+
+  const transfer = within(panel('Kısayollar')).getByRole('link', { name: 'Para gönder' })
+  expect(transfer).toHaveAttribute('href', '/payments/transfer')
+  expect(transfer).toHaveAccessibleDescription('Başka hesaba')
+  expect(within(panel('Kısayollar')).getByRole('link', { name: 'Raporlar' })).toHaveAttribute('href', '/reports')
+
+  expect(screen.getByRole('list', { name: 'Hesaplar' })).toHaveAttribute('tabindex', '0')
+  // Grafik kutusu kaymaz; odak durağı olmamalı.
+  expect(panel('Gelir ve gider')).not.toHaveAttribute('tabindex')
+  expect(within(recent).getByRole('group', { name: 'Son işlemler' })).toHaveAttribute('tabindex', '0')
 })

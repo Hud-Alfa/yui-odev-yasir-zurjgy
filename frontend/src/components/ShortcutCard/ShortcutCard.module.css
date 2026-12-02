@@ -1,0 +1,64 @@
+/* Kısayol panelinin cam yüzeyi içinde durur; iç içe cam olmasın diye opaktır (K51). */
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-feedback) var(--ease),
+    border-color var(--duration-feedback) var(--ease),
+    transform var(--duration-feedback) var(--ease);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  /* İç köşe = dış köşe (12) - iç boşluk (8). */
+  border-radius: var(--radius-sm);
+  background: var(--color-brand-tint);
+  color: var(--color-primary-text);
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--line-sm);
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--color-input-border);
+    background: var(--color-surface-active);
+    transform: translateY(-1px);
+  }
+}
+
+.card:active {
+  transform: scale(0.98);
+}

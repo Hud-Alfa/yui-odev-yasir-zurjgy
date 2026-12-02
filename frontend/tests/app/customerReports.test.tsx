@@ -77,10 +77,22 @@ it('sends the chosen range as Istanbul instants and shows the period table', asy
   await user.selectOptions(screen.getByLabelText('Gruplama'), 'Aylık')
   await user.click(screen.getByRole('button', { name: 'Raporu göster' }))
 
-  const table = await screen.findByRole('table', { name: 'Dönemlere göre giriş ve çıkış' })
-  expect(within(table).getAllByRole('row')).toHaveLength(2)
+  // İşlemler bugüne ait; kasımda hareketli dönem yok, tablo yerine boş durum görünür.
+  expect(await screen.findByText('Bu aralıkta işlem yok.')).toBeInTheDocument()
+  expect(screen.queryByRole('table', { name: 'Dönemlere göre giriş ve çıkış' })).not.toBeInTheDocument()
   const last = fake.fetch.mock.calls.filter(([url]) => String(url).includes('/accounts/1/transactions')).at(-1)!
   expect(queryOf(last)).toMatchObject({ from: '2026-11-01T00:00:00+03:00', to: '2026-12-01T00:00:00+03:00' })
+})
+
+it('lists only the days with money movement', async () => {
+  api([transaction('TX-B', { createdAt: now, amount: '99999999999999.99' })])
+  openSignedIn('/reports')
+  const table = await screen.findByRole('table', { name: 'Dönemlere göre giriş ve çıkış' })
+  // Bu ayın günlük raporu: yalnızca bugünün satırı kalır.
+  const rows = within(table).getAllByRole('row').slice(1)
+  expect(rows).toHaveLength(1)
+  expect(rows[0]).toHaveTextContent('₺99.999.999.999.999,99')
+  expect(stat('Toplam giriş')).toHaveTextContent('₺99.999.999.999.999,99')
 })
 
 it('rejects a range longer than 366 days before sending', async () => {

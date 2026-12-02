@@ -73,11 +73,12 @@ it('announces loading, and offers a retry after an error', async () => {
   expect(onRetry).toHaveBeenCalledOnce()
 })
 
-it('confirms a new account once and keeps focus in the tile', async () => {
+// compact: onay şeridin altına taşınır, odak yine onay ve geri dönüşte başlatma düğmesindedir.
+it.each([false, true])('confirms a new account once and keeps focus in the tile (compact: %s)', async (compact) => {
   const user = userEvent.setup()
   const props = tile()
   const view = (changed: Partial<NewAccountTileProps>) => (
-    <AccountsView state={{ kind: 'ready', accounts: [] }} newAccount={{ ...props, ...changed }} />
+    <AccountsView compact={compact} state={{ kind: 'ready', accounts: [] }} newAccount={{ ...props, ...changed }} />
   )
   const { rerender } = render(view({}))
   await user.click(screen.getByRole('button', { name: 'Yeni hesap aç' }))
@@ -86,6 +87,8 @@ it('confirms a new account once and keeps focus in the tile', async () => {
   rerender(view({ step: 'confirm', error: 'Hesap sınırına ulaştınız' }))
   expect(screen.getByRole('alert')).toHaveTextContent('Hesap sınırına ulaştınız')
   expect(screen.getByRole('button', { name: 'Hesabı aç' })).toHaveFocus()
+  // Sıkışık görünümde şeritte değil: kayan liste onayla uzamaz.
+  expect(screen.queryByRole('list', { name: 'Hesaplar' })?.contains(screen.getByRole('alert')) ?? false).toBe(!compact)
 
   rerender(view({ step: 'pending' }))
   await user.click(screen.getByRole('button', { name: 'Hesap açılıyor' }))

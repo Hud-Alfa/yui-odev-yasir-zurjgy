@@ -127,6 +127,32 @@ it('says when the range has no transactions and has no success rate', async () =
   expect(screen.getByText('Sonuçlanan işlem yok')).toBeInTheDocument()
 })
 
+it('lists only periods with money movement and says so when there are none', async () => {
+  fakeApi({
+    ...reportRoutes,
+    'GET /api/v1/reports/periods': [
+      reply(200, [
+        { periodStart: '2026-12-01', in: '0.00', out: '0.00', internalTransfers: '0.00', count: 0 },
+        { periodStart: '2026-12-02', in: '99999999999999.99', out: '0.00', internalTransfers: '0.00', count: 1 },
+        { periodStart: '2026-12-03', in: '0.00', out: '0.00', internalTransfers: '75.00', count: 1 },
+      ]),
+      reply(200, [{ periodStart: '2026-12-01', in: '0.00', out: '0.00', internalTransfers: '0.00', count: 0 }]),
+    ],
+  })
+  const { user } = openSignedIn('/admin/reports', admin)
+
+  const rows = within(await screen.findByRole('table')).getAllByRole('row').slice(1)
+  expect(rows.map((row) => row.querySelector('time')?.getAttribute('dateTime'))).toEqual(['2026-12-02', '2026-12-03'])
+  expect(rows[0]).toHaveTextContent('₺99.999.999.999.999,99')
+  // Toplamlar özet ucundan gelir, filtreden etkilenmez.
+  expect(screen.getByRole('region', { name: 'Para hareketleri' })).toHaveTextContent('₺1.500,00')
+
+  await user.click(screen.getByRole('button', { name: 'Raporu göster' }))
+  const periodsSection = await screen.findByRole('region', { name: 'Dönemlere göre' })
+  expect(await within(periodsSection).findByText('Bu aralıkta işlem yok.')).toBeInTheDocument()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+})
+
 it('keeps a customer out of the reports page', async () => {
   const api = fakeApi({ 'GET /api/v1/customers/c-1/accounts': reply(200, [account('1')]) })
   const { router } = openSignedIn('/admin/reports')

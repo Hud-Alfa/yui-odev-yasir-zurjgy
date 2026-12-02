@@ -12,10 +12,13 @@ export function Wordmark() {
   )
 }
 
-/** Koyu zeminde logonun arkasındaki kareyi çevredeki --logo-tile açar. */
+/**
+ * Koyu zeminde logonun arkasındaki kareyi çevredeki --logo-tile açar.
+ * Ad tek parça okunur; kenar çubuğu daralıp yazı söndüğünde de simgenin adı kalır.
+ */
 export function Brand() {
   return (
-    <span className={styles.brand}>
+    <span className={styles.brand} role="img" aria-label="PaySync">
       <span className={styles.tile}>
         <img src={logo48} srcSet={`${logo96} 2x, ${logo192} 4x`} width="32" height="32" alt="" />
       </span>

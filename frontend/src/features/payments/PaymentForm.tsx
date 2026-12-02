@@ -53,96 +53,100 @@ export function PaymentForm({ kind, accounts, values, errors, message, pending, 
   }
 
   return (
-    <form className={`surface ${styles.form}`} noValidate onSubmit={submit}>
+    <form className={`surface ${styles.form} ${styles.wide}`} noValidate onSubmit={submit}>
       {message && <Alert tone="error">{message}</Alert>}
-      <SelectField
-        label={copy.fields.account[kind]}
-        value={values.accountId}
-        error={errors.accountId}
-        options={accounts.map((account) => ({
-          value: account.id,
-          label: copy.accountOption(account.accountNumber, formatAmount(account.balance) ?? account.balance),
-        }))}
-        onChange={changeSource}
-      />
-      {own.length > 0 && (
-        <fieldset
-          className={styles.recipients}
-          aria-describedby={ownMode && errors.destination ? `${id}-error` : undefined}
-        >
-          <legend className={styles.legend}>{copy.fields.recipient}</legend>
-          <p className={styles.muted}>
-            {copy.fields.ownAccounts}
-          </p>
-          {own.map((account) => (
-            <label key={account.id} className={styles.option}>
+      <div className={styles.column}>
+        <SelectField
+          label={copy.fields.account[kind]}
+          value={values.accountId}
+          error={errors.accountId}
+          options={accounts.map((account) => ({
+            value: account.id,
+            label: copy.accountOption(account.accountNumber, formatAmount(account.balance) ?? account.balance),
+          }))}
+          onChange={changeSource}
+        />
+        {own.length > 0 && (
+          <fieldset
+            className={styles.recipients}
+            aria-describedby={ownMode && errors.destination ? `${id}-error` : undefined}
+          >
+            <legend className={styles.legend}>{copy.fields.recipient}</legend>
+            <p className={styles.muted}>
+              {copy.fields.ownAccounts}
+            </p>
+            {own.map((account) => (
+              <label key={account.id} className={styles.option}>
+                <input
+                  type="radio"
+                  name={`${id}-recipient`}
+                  checked={ownMode && values.destination === account.accountNumber}
+                  onChange={() => {
+                    setOther(false)
+                    onChange({ ...values, destination: account.accountNumber })
+                  }}
+                />
+                <span className={styles.optionText}>
+                  {account.accountNumber}
+                  <span className={styles.badge}>{copy.fields.own}</span>
+                </span>
+              </label>
+            ))}
+            <label className={styles.option}>
               <input
                 type="radio"
                 name={`${id}-recipient`}
-                checked={ownMode && values.destination === account.accountNumber}
+                checked={!ownMode}
                 onChange={() => {
-                  setOther(false)
-                  onChange({ ...values, destination: account.accountNumber })
+                  setOther(true)
+                  onChange({ ...values, destination: '' })
                 }}
               />
-              <span className={styles.optionText}>
-                {account.accountNumber}
-                <span className={styles.badge}>{copy.fields.own}</span>
-              </span>
+              <span className={styles.optionText}>{copy.fields.otherAccount}</span>
             </label>
-          ))}
-          <label className={styles.option}>
-            <input
-              type="radio"
-              name={`${id}-recipient`}
-              checked={!ownMode}
-              onChange={() => {
-                setOther(true)
-                onChange({ ...values, destination: '' })
-              }}
-            />
-            <span className={styles.optionText}>{copy.fields.otherAccount}</span>
-          </label>
-          {ownMode && errors.destination && (
-            <p className={styles.error} id={`${id}-error`}>
-              {errors.destination}
-            </p>
-          )}
-        </fieldset>
-      )}
-      {kind === 'transfer' && !ownMode && (
+            {ownMode && errors.destination && (
+              <p className={styles.error} id={`${id}-error`}>
+                {errors.destination}
+              </p>
+            )}
+          </fieldset>
+        )}
+        {kind === 'transfer' && !ownMode && (
+          <TextField
+            label={copy.fields.destination}
+            hint={copy.fields.destinationHint}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={12}
+            value={values.destination}
+            error={errors.destination}
+            onChange={set('destination')}
+          />
+        )}
+      </div>
+      <div className={styles.column}>
         <TextField
-          label={copy.fields.destination}
-          hint={copy.fields.destinationHint}
-          inputMode="numeric"
+          label={copy.fields.amount}
+          hint={copy.fields.amountHint}
+          inputMode="decimal"
           autoComplete="off"
-          maxLength={12}
-          value={values.destination}
-          error={errors.destination}
-          onChange={set('destination')}
+          value={values.amount}
+          error={errors.amount}
+          onChange={set('amount')}
         />
-      )}
-      <TextField
-        label={copy.fields.amount}
-        hint={copy.fields.amountHint}
-        inputMode="decimal"
-        autoComplete="off"
-        value={values.amount}
-        error={errors.amount}
-        onChange={set('amount')}
-      />
-      <TextField
-        label={copy.fields.description}
-        required={false}
-        maxLength={140}
-        autoComplete="off"
-        value={values.description}
-        error={errors.description}
-        onChange={set('description')}
-      />
-      <Button type="submit" pendingLabel={pending && copy.preparing}>
-        {copy.prepare}
-      </Button>
+        <TextField
+          label={copy.fields.description}
+          required={false}
+          maxLength={140}
+          autoComplete="off"
+          value={values.description}
+          error={errors.description}
+          onChange={set('description')}
+        />
+        <Button type="submit" pendingLabel={pending && copy.preparing}>
+          {copy.prepare}
+        </Button>
+      </div>
     </form>
   )
 }

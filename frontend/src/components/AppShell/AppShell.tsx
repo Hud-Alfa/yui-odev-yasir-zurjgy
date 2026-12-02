@@ -1,5 +1,6 @@
-import { type ReactNode, useId } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { NavLink } from 'react-router'
+import { readSidebar, type SidebarState, saveSidebar } from '../../storage/sidebar'
 import { texts } from '../../texts'
 import { Brand } from '../Brand/Brand'
 import { Button } from '../Button/Button'
@@ -25,8 +26,17 @@ interface AppShellProps {
 
 export function AppShell({ navGroups, email, role, onSignOut, children }: AppShellProps) {
   const id = useId()
+  const [sidebar, setSidebar] = useState<SidebarState>(readSidebar)
+  const expanded = sidebar === 'expanded'
+
+  function toggle() {
+    const next = expanded ? 'collapsed' : 'expanded'
+    setSidebar(next)
+    saveSidebar(next)
+  }
+
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-sidebar={sidebar}>
       <div className={styles.backdrop} aria-hidden="true">
         <Ribbon />
         <Ribbon />
@@ -35,8 +45,23 @@ export function AppShell({ navGroups, email, role, onSignOut, children }: AppShe
         {texts.shell.skip}
       </a>
       <GlassPanel as="header" className={styles.menu}>
-        <Brand />
-        <nav className={styles.nav} aria-label={texts.shell.menu}>
+        <div className={styles.top}>
+          <span className={styles.brand}>
+            <Brand />
+          </span>
+          {/* Yalnızca masaüstünde; logonun altında durur ki daraltılınca ikisi de aynı sütunda kalsın. */}
+          <button
+            type="button"
+            className={`${styles.link} ${styles.toggle}`}
+            aria-expanded={expanded}
+            aria-controls={`${id}-nav`}
+            onClick={toggle}
+          >
+            <Icon name="chevronLeft" />
+            <span className={styles.label}>{texts.shell.sidebar}</span>
+          </button>
+        </div>
+        <nav className={styles.nav} id={`${id}-nav`} aria-label={texts.shell.menu}>
           {/* Başlık h2 değil: menü, sayfanın h1'inden önce gelir. */}
           {navGroups.map((group, index) => (
             <div key={group.label} className={styles.group}>
@@ -48,7 +73,7 @@ export function AppShell({ navGroups, email, role, onSignOut, children }: AppShe
                   <li key={to}>
                     <NavLink className={styles.link} to={to} end={end}>
                       <Icon name={icon} />
-                      {label}
+                      <span className={styles.label}>{label}</span>
                     </NavLink>
                   </li>
                 ))}
@@ -63,7 +88,10 @@ export function AppShell({ navGroups, email, role, onSignOut, children }: AppShe
           <div className={styles.session}>
             <p className={styles.user}>
               <span className={styles.role}>{role}</span>
-              <span className={styles.email}>{email}</span>
+              {/* Tek satırda kesilir; daraltırken satır kırılıp menü zıplamasın. */}
+              <span className={styles.email} title={email}>
+                {email}
+              </span>
             </p>
             <div className={styles.actions}>
               <div className={styles.signOut}>

@@ -10,6 +10,38 @@
   max-width: 480px;
 }
 
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+}
+
+/* Masaüstünde ödeme formu ve onay paneli içerik alanını iki sütunla kullanır; dar ekranda tek sütun kalır. */
+@media (min-width: 1024px) {
+  .wide {
+    max-width: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-8);
+    align-items: start;
+  }
+
+  .wide > :not(.column) {
+    grid-column: 1 / -1;
+  }
+
+  .confirm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-8);
+    align-items: start;
+  }
+
+  .confirm > h2 {
+    grid-column: 1 / -1;
+  }
+}
+
 .sectionTitle {
   font-size: var(--text-lg);
   line-height: var(--line-md);

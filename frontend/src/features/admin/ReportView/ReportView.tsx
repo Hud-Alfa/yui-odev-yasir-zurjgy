@@ -1,6 +1,7 @@
 import type { AdminReport, Granularity } from '../../../api/reports'
 import { formatAmount } from '../../../components/Amount/formatAmount'
 import { texts } from '../../../texts'
+import { activePeriods } from '../../reports/clientReport'
 import { periodLabel } from '../../reports/periodLabel'
 import styles from './ReportView.module.css'
 
@@ -8,7 +9,6 @@ const copy = texts.reports
 const money = (amount: string) => formatAmount(amount) ?? amount
 const count = new Intl.NumberFormat('tr-TR')
 const percent = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 2 })
-
 
 function Stat({ label, value, positive = false }: { label: string; value: string; positive?: boolean }) {
   return (
@@ -20,17 +20,11 @@ function Stat({ label, value, positive = false }: { label: string; value: string
 }
 
 export function ReportView({ report, granularity }: { report: AdminReport; granularity: Granularity }) {
-  const { totals, periods, stats } = report
-  const nothing = stats.pending + stats.succeeded + stats.failed === 0
+  const { totals, stats } = report
+  const periods = activePeriods(report.periods)
 
   return (
     <>
-      {nothing && (
-        <p className={`surface ${styles.note}`} role="status">
-          {copy.empty}
-        </p>
-      )}
-
       <section className={`surface ${styles.section}`} aria-labelledby="report-money">
         <h2 className={styles.title} id="report-money">
           {copy.moneyTitle}
@@ -63,33 +57,39 @@ export function ReportView({ report, granularity }: { report: AdminReport; granu
         <h2 className={styles.title} id="report-periods">
           {copy.periodsTitle}
         </h2>
-        {/* Dar ekranda tablo yatay kayar; satır başlığı ve sütun başlıkları ekran okuyucuya tabloyu anlatır. */}
-        <div className={styles.scroll}>
-          <table className={styles.table} aria-labelledby="report-periods">
-            <thead>
-              <tr>
-                <th scope="col">{copy.period}</th>
-                <th scope="col">{copy.in}</th>
-                <th scope="col">{copy.out}</th>
-                <th scope="col">{copy.internal}</th>
-                <th scope="col">{copy.count}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {periods.map((row) => (
-                <tr key={row.periodStart}>
-                  <th scope="row">
-                    <time dateTime={row.periodStart}>{periodLabel[granularity](row.periodStart)}</time>
-                  </th>
-                  <td>{money(row.in)}</td>
-                  <td>{money(row.out)}</td>
-                  <td>{money(row.internalTransfers)}</td>
-                  <td>{count.format(row.count)}</td>
+        {periods.length === 0 ? (
+          <p className={styles.note} role="status">
+            {copy.empty}
+          </p>
+        ) : (
+          /* Dar ekranda tablo yatay kayar; satır başlığı ve sütun başlıkları ekran okuyucuya tabloyu anlatır. */
+          <div className={styles.scroll}>
+            <table className={styles.table} aria-labelledby="report-periods">
+              <thead>
+                <tr>
+                  <th scope="col">{copy.period}</th>
+                  <th scope="col">{copy.in}</th>
+                  <th scope="col">{copy.out}</th>
+                  <th scope="col">{copy.internal}</th>
+                  <th scope="col">{copy.count}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {periods.map((row) => (
+                  <tr key={row.periodStart}>
+                    <th scope="row">
+                      <time dateTime={row.periodStart}>{periodLabel[granularity](row.periodStart)}</time>
+                    </th>
+                    <td>{money(row.in)}</td>
+                    <td>{money(row.out)}</td>
+                    <td>{money(row.internalTransfers)}</td>
+                    <td>{count.format(row.count)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </>
   )

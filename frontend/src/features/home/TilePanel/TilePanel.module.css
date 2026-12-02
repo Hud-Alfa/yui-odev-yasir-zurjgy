@@ -10,6 +10,22 @@
   line-height: var(--line-md);
 }
 
+/* Çizgi kartın iç boşluğunda durur, başlığı kaydırmaz; koyu temada saydamdır. */
+.panel:is(:global(.surface), :global(.frame)) .title {
+  position: relative;
+}
+
+.panel:is(:global(.surface), :global(.frame)) .title::before {
+  content: '';
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: calc(var(--space-1) - var(--space-4));
+  width: var(--nav-indicator-width);
+  border-radius: var(--radius-sm);
+  background: var(--color-title-accent);
+}
+
 .muted {
   font-size: var(--text-sm);
   line-height: var(--line-sm);

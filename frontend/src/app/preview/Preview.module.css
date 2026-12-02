@@ -70,7 +70,7 @@
 
 /* Gerçek odak tek öğede olur; burada aynı halka sabit gösterilir. */
 .focused :is(input, button) {
-  outline: 2px solid var(--color-focus);
+  outline: var(--focus-width) solid var(--color-focus);
   outline-offset: 2px;
 }
 

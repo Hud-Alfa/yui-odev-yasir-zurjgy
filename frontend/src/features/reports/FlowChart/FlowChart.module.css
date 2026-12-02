@@ -38,9 +38,9 @@
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 
-/* Giriş yeşil; çıkış nötr ama yüzeye karşı 3:1'in üstünde. */
+/* Giriş yeşil; çıkış nötr ama cam yüzeyin en koyu hâline karşı da 3:1'in üstünde. */
 .in {
-  background: var(--color-primary);
+  background: var(--color-chart-in);
 }
 
 .out {

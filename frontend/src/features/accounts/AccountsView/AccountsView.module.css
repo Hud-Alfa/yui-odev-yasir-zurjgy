@@ -134,7 +134,16 @@
   grid-auto-columns: 200px;
   justify-content: start;
   overflow-x: auto;
-  padding-bottom: var(--space-1);
+  /* Yalnızca yatay kayar; açılış animasyonu dikey çubuk çıkarmasın. */
+  overflow-y: hidden;
+  /* Odak halkası taşma sınırında kırpılmasın; boşluk negatif margin ile geri alınır. */
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
+}
+
+/* Şeridin altında tam genişlik: kartın oranı yerine içerik kadar yükseklik. */
+.confirmRow {
+  --tile-ratio: auto;
 }
 
 .compact .newAccount {

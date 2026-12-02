@@ -118,7 +118,8 @@ export function HomePage() {
   }
 
   return (
-    <div className={styles.home}>
+    // data-layout: kabuk bu sayfada geniş ve yüksek ekranda kendini görünüm alanına sabitler.
+    <div className={styles.home} data-layout="fit">
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>{copy.title}</h1>
@@ -139,56 +140,60 @@ export function HomePage() {
         )}
       </div>
 
-      <div className={styles.accounts}>
-        <AccountsView
-          compact
-          state={accountsState}
-          accountPath={accountPath}
-          balances={{ hidden, onToggle: () => setHidden(!hidden) }}
-          summary={
-            accounts.length > 0 && (
-              <p className={styles.total}>
-                <span className={styles.muted}>{selected ? copy.balance : copy.total}</span>
-                <span className={styles.totalValue}>
-                  <Amount value={summary?.total ?? ''} hidden={hidden} />
-                </span>
-              </p>
-            )
-          }
-          newAccountBlocked={user.customerStatus === 'Suspended' ? texts.accounts.create.blocked : undefined}
-          newAccount={
-            canOpen
-              ? {
-                  step,
-                  error: createError,
-                  onStart: () => setStep('confirm'),
-                  onCancel: () => {
-                    setStep('idle')
-                    setCreateError(undefined)
-                  },
-                  onConfirm: confirm,
-                }
-              : undefined
-          }
-        />
+      {/* İki sütun ayrı ızgaradır: kısayolların yüksekliği grafiğin satırını büyütmez. Telefonda sıra aynı kalır. */}
+      <div className={styles.column}>
+        <div className={styles.accounts}>
+          <AccountsView
+            compact
+            state={accountsState}
+            accountPath={accountPath}
+            balances={{ hidden, onToggle: () => setHidden(!hidden) }}
+            summary={
+              accounts.length > 0 && (
+                <p className={styles.total}>
+                  <span className={styles.muted}>{selected ? copy.balance : copy.total}</span>
+                  <span className={styles.totalValue}>
+                    <Amount value={summary?.total ?? ''} hidden={hidden} />
+                  </span>
+                </p>
+              )
+            }
+            newAccountBlocked={user.customerStatus === 'Suspended' ? texts.accounts.create.blocked : undefined}
+            newAccount={
+              canOpen
+                ? {
+                    step,
+                    error: createError,
+                    onStart: () => setStep('confirm'),
+                    onCancel: () => {
+                      setStep('idle')
+                      setCreateError(undefined)
+                    },
+                    onConfirm: confirm,
+                  }
+                : undefined
+            }
+          />
+        </div>
+
+        <FlowPanel className={styles.flow} state={panel} hidden={hidden} />
       </div>
 
-      <FlowPanel className={styles.flow} state={panel} hidden={hidden} />
+      <div className={styles.column}>
+        <ShortcutsPanel
+          userId={user.userId}
+          accountId={selected?.status === 'Active' ? selected.id : undefined}
+          active={canOpen}
+          onNewAccount={canOpen && list.kind === 'ready' ? () => setStep('confirm') : undefined}
+        />
 
-      <ShortcutsPanel
-        className={styles.shortcutsPanel}
-        userId={user.userId}
-        accountId={selected?.status === 'Active' ? selected.id : undefined}
-        active={canOpen}
-        onNewAccount={canOpen && list.kind === 'ready' ? () => setStep('confirm') : undefined}
-      />
-
-      <RecentPanel
-        className={styles.recent}
-        state={panel}
-        hidden={hidden}
-        historyPath={selected ? `/history?account=${encodeURIComponent(selected.id)}` : '/history'}
-      />
+        <RecentPanel
+          className={styles.recent}
+          state={panel}
+          hidden={hidden}
+          historyPath={selected ? `/history?account=${encodeURIComponent(selected.id)}` : '/history'}
+        />
+      </div>
     </div>
   )
 }

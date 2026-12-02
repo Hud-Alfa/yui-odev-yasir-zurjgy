@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from 'react'
+import { GlassPanel } from '../../../components/GlassPanel/GlassPanel'
 import styles from './TilePanel.module.css'
 
 interface TilePanelProps {
@@ -6,14 +7,16 @@ interface TilePanelProps {
   /** Kutunun hangi hesaba ait olduğu gibi kısa bilgi. */
   subtitle?: string
   className?: string
+  /** glass: dış yüzey cam; içindeki kartlar opak olur (iç içe cam yok). */
+  variant?: 'surface' | 'glass'
   children: ReactNode
 }
 
 /** Ana sayfa kutularının ortak yüzeyi; başlığıyla adlandırılmış bölge olur. */
-export function TilePanel({ title, subtitle, className = '', children }: TilePanelProps) {
+export function TilePanel({ title, subtitle, className = '', variant = 'surface', children }: TilePanelProps) {
   const id = useId()
-  return (
-    <section className={`surface ${styles.panel} ${className}`} aria-labelledby={id}>
+  const content = (
+    <>
       <div>
         <h2 className={styles.title} id={id}>
           {title}
@@ -21,6 +24,15 @@ export function TilePanel({ title, subtitle, className = '', children }: TilePan
         {subtitle && <p className={styles.muted}>{subtitle}</p>}
       </div>
       {children}
+    </>
+  )
+  return variant === 'glass' ? (
+    <GlassPanel as="section" className={`frame ${styles.panel} ${className}`} aria-labelledby={id}>
+      {content}
+    </GlassPanel>
+  ) : (
+    <section className={`surface ${styles.panel} ${className}`} aria-labelledby={id}>
+      {content}
     </section>
   )
 }

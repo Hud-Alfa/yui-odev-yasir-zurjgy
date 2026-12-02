@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import type { AccountTransaction } from '../../src/api/transactions'
 import { directionOf } from '../../src/features/history/status'
 import {
+  activePeriods,
   buildReport,
   lastMonths,
   loadTransactions,
@@ -146,4 +147,31 @@ it('marks the report incomplete only when a next page really exists past the lim
   fakeApi({ [path('1')]: pages('c5') })
   const more = await loadTransactions(createSession('t'), ['1'], range)
   expect(more.ok && [more.data.byAccount['1'].length, more.data.truncated]).toEqual([500, true])
+})
+
+it('drops periods without money movement and compares amounts exactly', () => {
+  const row = (periodStart: string, amounts: Partial<Record<'in' | 'out' | 'internalTransfers', string>>) => ({
+    periodStart,
+    in: '0.00',
+    out: '0.00',
+    internalTransfers: '0.00',
+    count: 0,
+    ...amounts,
+  })
+  const periods = [
+    row('2026-12-01', {}),
+    row('2026-12-02', { in: '99999999999999.99' }),
+    row('2026-12-03', { out: '0.01' }),
+    row('2026-12-04', { internalTransfers: '5.00' }),
+    row('2026-12-05', { in: '0', out: '0.0' }),
+    // Okunamayan tutar gizlenmez.
+    row('2026-12-06', { in: 'bozuk' }),
+  ]
+  expect(activePeriods(periods).map((period) => period.periodStart)).toEqual([
+    '2026-12-02',
+    '2026-12-03',
+    '2026-12-04',
+    '2026-12-06',
+  ])
+  expect(activePeriods([{ periodStart: '2026-12-01', in: '0.00', out: '0.00', count: 0 }])).toEqual([])
 })

@@ -13,7 +13,7 @@ import { type DayRange, type RangeErrors, rangeErrors, thisMonth } from '../feat
 import { errorMessage } from '../features/errorMessage'
 import filterStyles from '../features/history/HistoryFilters/HistoryFilters.module.css'
 import { fromKurus, toKurus } from '../features/money'
-import { buildReport, loadTransactions, maxPerAccount } from '../features/reports/clientReport'
+import { activePeriods, buildReport, loadTransactions, maxPerAccount } from '../features/reports/clientReport'
 import { FlowChart } from '../features/reports/FlowChart/FlowChart'
 import { periodLabel } from '../features/reports/periodLabel'
 import { texts } from '../texts'
@@ -112,6 +112,7 @@ export function CustomerReportsPage() {
         )
       : null
 
+  const periods = report ? activePeriods(report.periods) : []
   const failure = accounts.kind === 'error' ? accounts.error : loaded.kind === 'error' ? loaded.error : null
 
   return (
@@ -199,11 +200,6 @@ export function CustomerReportsPage() {
               {texts.home.truncated(maxPerAccount)}
             </p>
           )}
-          {report.stats.Pending + report.stats.Succeeded + report.stats.Failed === 0 && (
-            <p className={`surface ${reportStyles.note}`} role="status">
-              {texts.reports.empty}
-            </p>
-          )}
 
           <section className={`surface ${reportStyles.section}`} aria-labelledby="customer-money">
             <h2 className={reportStyles.title} id="customer-money">
@@ -233,39 +229,47 @@ export function CustomerReportsPage() {
             <h2 className={reportStyles.title} id="customer-periods">
               {copy.chartTitle}
             </h2>
-            <FlowChart
-              className={pageStyles.chart}
-              periods={report.periods}
-              label={periodLabel[applied.granularity]}
-              title={copy.chartTitle}
-              withTable={false}
-            />
-            <div className={reportStyles.scroll}>
-              <table className={reportStyles.table} aria-labelledby="customer-periods">
-                <thead>
-                  <tr>
-                    <th scope="col">{texts.reports.period}</th>
-                    <th scope="col">{texts.chart.in}</th>
-                    <th scope="col">{texts.chart.out}</th>
-                    <th scope="col">{copy.net}</th>
-                    <th scope="col">{texts.reports.count}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.periods.map((row) => (
-                    <tr key={row.periodStart}>
-                      <th scope="row">
-                        <time dateTime={row.periodStart}>{periodLabel[applied.granularity](row.periodStart)}</time>
-                      </th>
-                      <td>{money(row.in)}</td>
-                      <td>{money(row.out)}</td>
-                      <td>{net(row.in, row.out)}</td>
-                      <td>{count.format(row.count)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {periods.length === 0 ? (
+              <p className={reportStyles.note} role="status">
+                {texts.reports.empty}
+              </p>
+            ) : (
+              <>
+                <FlowChart
+                  className={pageStyles.chart}
+                  periods={periods}
+                  label={periodLabel[applied.granularity]}
+                  title={copy.chartTitle}
+                  withTable={false}
+                />
+                <div className={reportStyles.scroll}>
+                  <table className={reportStyles.table} aria-labelledby="customer-periods">
+                    <thead>
+                      <tr>
+                        <th scope="col">{texts.reports.period}</th>
+                        <th scope="col">{texts.chart.in}</th>
+                        <th scope="col">{texts.chart.out}</th>
+                        <th scope="col">{copy.net}</th>
+                        <th scope="col">{texts.reports.count}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {periods.map((row) => (
+                        <tr key={row.periodStart}>
+                          <th scope="row">
+                            <time dateTime={row.periodStart}>{periodLabel[applied.granularity](row.periodStart)}</time>
+                          </th>
+                          <td>{money(row.in)}</td>
+                          <td>{money(row.out)}</td>
+                          <td>{net(row.in, row.out)}</td>
+                          <td>{count.format(row.count)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </section>
         </>
       )}

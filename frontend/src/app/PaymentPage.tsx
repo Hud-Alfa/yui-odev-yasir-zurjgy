@@ -350,7 +350,7 @@ export function PaymentPage({ kind }: { kind: PaymentKind }) {
       case 'confirm': {
         const amount = money(step.authorization?.amount ?? step.body.amount)
         return (
-          <section className={`surface ${styles.panel}`} aria-labelledby="confirm-title">
+          <section className={`surface ${styles.panel} ${styles.confirm}`} aria-labelledby="confirm-title">
             <h2 className={styles.sectionTitle} id="confirm-title">
               {copy.summaryTitle}
             </h2>

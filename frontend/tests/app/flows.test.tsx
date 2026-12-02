@@ -306,13 +306,14 @@ it('does not show the accounts of the previous user after a new sign-in', async 
   expect(document.body).not.toHaveTextContent('777,00')
 })
 
-it('keeps nothing but the theme in browser storage', async () => {
+it('keeps nothing but the theme and sidebar choice in browser storage', async () => {
   fakeApi({ ...signIn, 'GET /api/v1/customers/c-1/accounts': reply(200, [account('1')]) })
   const { user } = open('/login')
   await user.click(screen.getByRole('switch'))
   await logIn(user)
   await screen.findAllByRole('article')
-  expect(Object.keys(localStorage)).toEqual(['paysync.theme'])
+  await user.click(screen.getByRole('button', { name: 'Kenar çubuğu' }))
+  expect(Object.keys(localStorage).sort()).toEqual(['paysync.sidebar', 'paysync.theme'])
   expect(sessionStorage).toHaveLength(0)
   expect(document.cookie).toBe('')
 })

@@ -106,7 +106,8 @@ The frontend talks only to the public API; it has no business rules of its own b
 Implementation notes:
 
 - The JWT is kept in memory only. Reloading the page asks the user to sign in again.
-- Browser storage holds the theme choice (`localStorage`) and, while a payment result is unknown, a recovery record in `sessionStorage`: `{userId, authorizationId, detailsHash}` for transfers and withdrawals, `{userId, accountId, key, body}` for deposits. It never holds the token or the PIN. The record lets the client repeat the same payment with the same key or authorization instead of starting a new one; it is removed on sign-out or when another user signs in.
+- Browser storage holds the theme choice and the sidebar state (`localStorage`: `paysync.sidebar`, `collapsed` or `expanded`; any other value falls back to expanded) and, while a payment result is unknown, a recovery record in `sessionStorage`: `{userId, authorizationId, detailsHash}` for transfers and withdrawals, `{userId, accountId, key, body}` for deposits. It never holds the token or the PIN. The record lets the client repeat the same payment with the same key or authorization instead of starting a new one; it is removed on sign-out or when another user signs in.
+- Period reports hide periods whose inflow, outflow and internal transfers are all zero. The filter runs in the client and compares amounts as integer minor units (BigInt), so totals are unchanged. When no period has activity the page shows an empty state.
 - Amounts stay strings end to end. Totals and percentages use `BigInt` on minor units, never floating point.
 - A newer request always wins: a late response to an older filter or page never overwrites newer data.
 - The dev server and the release web app are the only CORS origins the API accepts; credentials are not sent.
@@ -215,7 +216,8 @@ Frontend yalnızca açık API ile konuşur; girdi kontrolleri dışında kendi i
 Uygulama notları:
 
 - JWT yalnızca bellekte tutulur. Sayfa yenilenince yeniden giriş istenir.
-- Tarayıcı deposunda tema tercihi (`localStorage`) ve ödeme sonucu bilinmiyorken `sessionStorage` içinde bir kurtarma kaydı tutulur: transfer ve çekmede `{userId, authorizationId, detailsHash}`, yüklemede `{userId, accountId, key, body}`. Token ve PIN hiçbir zaman tutulmaz. Bu kayıt sayesinde istemci yeni bir ödeme başlatmak yerine aynı ödemeyi aynı anahtar veya yetkilendirmeyle tekrarlar; çıkışta veya başka bir kullanıcı girince silinir.
+- Tarayıcı deposunda tema tercihi ve kenar çubuğu durumu (`localStorage`: `paysync.sidebar`, `collapsed` veya `expanded`; başka bir değer açık sayılır) ve ödeme sonucu bilinmiyorken `sessionStorage` içinde bir kurtarma kaydı tutulur: transfer ve çekmede `{userId, authorizationId, detailsHash}`, yüklemede `{userId, accountId, key, body}`. Token ve PIN hiçbir zaman tutulmaz. Bu kayıt sayesinde istemci yeni bir ödeme başlatmak yerine aynı ödemeyi aynı anahtar veya yetkilendirmeyle tekrarlar; çıkışta veya başka bir kullanıcı girince silinir.
+- Dönem raporlarında giriş, çıkış ve iç transferi 0 olan dönemler gösterilmez. Filtre istemcide çalışır, tutarları kuruş cinsinden BigInt olarak karşılaştırır; toplamlar değişmez. Hareketli dönem yoksa boş durum gösterilir.
 - Tutarlar baştan sona string kalır. Toplamlar ve yüzdeler kuruş üzerinden `BigInt` ile hesaplanır, kayan noktalı sayı kullanılmaz.
 - Her zaman en yeni istek kazanır: eski bir filtre veya sayfanın geç gelen cevabı yeni veriyi ezmez.
 - API yalnızca geliştirme sunucusunu ve teslim web uygulamasını CORS origin'i olarak kabul eder; kimlik bilgisi (cookie) gönderilmez.

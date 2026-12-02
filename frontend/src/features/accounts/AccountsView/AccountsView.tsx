@@ -1,7 +1,8 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AccountCard } from '../../../components/AccountCard/AccountCard'
 import { Button } from '../../../components/Button/Button'
+import { GlassPanel } from '../../../components/GlassPanel/GlassPanel'
 import { Icon } from '../../../components/Icon/Icon'
 import { NewAccountTile, type NewAccountTileProps } from '../../../components/NewAccountTile/NewAccountTile'
 import { StatePanel } from '../../../components/StatePanel/StatePanel'
@@ -57,9 +58,21 @@ export function AccountsView({
   const accounts = state.kind === 'ready' ? state.accounts : []
   // Sıkışık görünümde iç bölümler ayrı kart değil, tek yüzeyin parçasıdır.
   const surface = compact ? '' : 'surface '
+  // Şeritte onay ve hata kartı uzatır; sıkışık görünümde onay şeridin altına çıkar.
+  const detached = compact && newAccount !== undefined && newAccount.step !== 'idle'
+  const startItem = useRef<HTMLLIElement>(null)
+  const confirmRow = useRef<HTMLDivElement>(null)
+  const wasDetached = useRef(detached)
 
-  return (
-    <div className={compact ? `surface ${styles.view} ${styles.compact}` : styles.view}>
+  // Basılan düğme ekrandan kalkıyor; odak öbür yerdeki düğmeye geçsin.
+  useEffect(() => {
+    if (wasDetached.current === detached) return
+    wasDetached.current = detached
+    ;(detached ? confirmRow : startItem).current?.querySelector('button')?.focus()
+  }, [detached])
+
+  const body = (
+    <>
       <div className={`${surface}${styles.header}`}>
         <div>
           <h2 className={styles.title}>{copy.title}</h2>
@@ -107,9 +120,10 @@ export function AccountsView({
               {copy.empty}
             </StatePanel>
           )}
-          {(accounts.length > 0 || newAccount || newAccountBlocked) && (
+          {(accounts.length > 0 || (newAccount && !detached) || newAccountBlocked) && (
             <div className={`${surface}${styles.accounts}`}>
-              <ul className={styles.grid} aria-label={copy.listLabel}>
+              {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- yatay kayan şerit klavyeyle de kaydırılabilsin (WCAG 2.1.1) */}
+              <ul className={styles.grid} aria-label={copy.listLabel} tabIndex={compact ? 0 : undefined}>
                 {accounts.map(({ id, ...account }, index) => {
                   const tone = tones[index % tones.length]
                   const card = <AccountCard {...account} tone={tone} balanceHidden={balancesHidden} />
@@ -126,8 +140,8 @@ export function AccountsView({
                     </li>
                   )
                 })}
-                {newAccount && (
-                  <li className={styles.newAccount}>
+                {newAccount && !detached && (
+                  <li className={styles.newAccount} ref={startItem}>
                     <NewAccountTile {...newAccount} />
                   </li>
                 )}
@@ -140,8 +154,19 @@ export function AccountsView({
               </ul>
             </div>
           )}
+          {detached && newAccount && (
+            <div className={styles.confirmRow} ref={confirmRow}>
+              <NewAccountTile {...newAccount} />
+            </div>
+          )}
         </>
       )}
-    </div>
+    </>
+  )
+  // Ana sayfada dış yüzey cam; kartlar kendi opak renklerindedir.
+  return compact ? (
+    <GlassPanel className={`frame ${styles.view} ${styles.compact}`}>{body}</GlassPanel>
+  ) : (
+    <div className={styles.view}>{body}</div>
   )
 }

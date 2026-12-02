@@ -1,0 +1,17 @@
+.ribbon {
+  display: block;
+  width: 100%;
+  aspect-ratio: 176 / 96;
+}
+
+.upper {
+  fill: var(--ribbon-a);
+}
+
+.fold {
+  fill: var(--ribbon-b);
+}
+
+.flow {
+  fill: var(--ribbon-c);
+}

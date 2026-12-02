@@ -1,0 +1,108 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--color-background);
+  color: var(--color-text);
+  font: 400 var(--text-md) / var(--line-md) var(--font-sans);
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Yalnızca koddan odaklanır; klavyeyle gelinen bir durak değildir. */
+:is(h1, main)[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Kabuktaki her bölümün ortak kart yüzeyi. */
+.surface {
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-surface);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Telefonda sabit üst menü, klavyeyle odaklanan öğeyi örtmesin. */
+@media (max-width: 959px) {
+  html {
+    scroll-padding-top: 120px;
+  }
+}
+
+/*
+ * Tema değişirken yalnızca bu kısa süre boyunca renkler geçiş yapar. opacity ve transform,
+ * ışık düğmesi gibi kendi hareketi olan öğeler bu sırada da hareket etsin diye listededir.
+ */
+:root[data-theme-changing] *,
+:root[data-theme-changing] *::before,
+:root[data-theme-changing] *::after {
+  transition-property: color, background-color, border-color, fill, stroke, opacity, transform;
+  transition-duration: var(--duration-open);
+  transition-timing-function: var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}

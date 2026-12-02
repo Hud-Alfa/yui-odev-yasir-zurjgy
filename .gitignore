@@ -11,6 +11,7 @@ CLAUDE.local.md
 .env
 .env.*
 !.env.example
+/frontend/.env*
 appsettings.Local.json
 appsettings.*.Local.json
 secrets.json
@@ -37,8 +38,6 @@ efbundle.exe
 node_modules/
 dist/
 .vite/
-.expo/
-web-build/
 *.tsbuildinfo
 npm-debug.log*
 

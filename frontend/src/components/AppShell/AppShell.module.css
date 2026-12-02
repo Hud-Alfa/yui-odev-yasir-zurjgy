@@ -1,0 +1,264 @@
+/* flow-root: menünün üst boşluğu dışarı taşıp sayfayı uzatmasın. */
+.shell {
+  position: relative;
+  isolation: isolate;
+  display: flow-root;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.skip {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 2;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary-text);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+/* Giriş ekranıyla aynı sabit şeritler; içerik kartları opak olduğu için metnin arkasına geçmez. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  --ribbon-a: var(--backdrop-a);
+  --ribbon-b: var(--backdrop-b);
+  --ribbon-c: var(--backdrop-c);
+}
+
+.backdrop > svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(200px, 28vw, 480px);
+}
+
+/* Sol alt köşe kenar menünün arkasında kalır; ikinci şerit sağ altta durur. */
+.backdrop > svg + svg {
+  inset: auto 0 0 auto;
+  transform: rotate(180deg);
+}
+
+/* Telefon: kenarlardan ayrık, üstte kalan kompakt cam menü. */
+.shell .menu {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  width: calc(100% - 2 * var(--space-2));
+  max-width: 704px;
+  margin: var(--space-2) auto;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-surface);
+}
+
+.nav {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  text-decoration: none;
+  transition: background-color var(--duration-feedback) var(--ease);
+}
+
+.link[aria-current='page'] {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .link:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+}
+
+.art,
+.email {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Dar ekranda çıkış yalnızca simgedir, adı ekran okuyucuda kalır. */
+@media (max-width: 479px) {
+  .signOut button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Yatay telefonda sabit menü içeriğe yer bırakmaz. */
+@media (max-height: 480px) {
+  .shell .menu {
+    position: static;
+  }
+}
+
+.content {
+  width: 100%;
+  max-width: calc(704px + 2 * var(--space-2));
+  margin: 0 auto;
+  padding: 0 var(--space-2) var(--space-6);
+}
+
+/* Geniş telefon ve tablette menü tek satırdır. */
+@media (min-width: 640px) {
+  .shell .menu {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .nav {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 960px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+
+  /* Masaüstünde cam değil, pencere kenarından ayrık duran opak kart. */
+  .shell .menu {
+    --color-focus: var(--brand-ivory);
+    --logo-tile: var(--brand-ivory);
+    --ribbon-a: var(--brand-bottle);
+    --ribbon-b: color-mix(in srgb, var(--brand-bottle) 56%, var(--brand-forest));
+    --ribbon-c: var(--brand-green);
+    color-scheme: dark;
+    position: sticky;
+    top: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    height: calc(100vh - 2 * var(--space-4));
+    height: calc(100dvh - 2 * var(--space-4));
+    width: auto;
+    margin: 0;
+    padding: var(--space-3);
+    border: 0;
+    background: var(--brand-forest);
+    box-shadow: var(--shadow-surface);
+    color: var(--brand-ivory);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .shell .menu > :first-child {
+    padding: var(--space-2) var(--space-2) 0;
+  }
+
+  .links {
+    flex-direction: column;
+  }
+
+  .link[aria-current='page'] {
+    background: var(--brand-bottle);
+  }
+
+  /* Şerit yalnızca menü ile oturum kutusu arasında boş kalan yere girer. */
+  .footer {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: var(--space-4);
+  }
+
+  .session {
+    padding: var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--brand-bottle);
+  }
+
+  .email {
+    display: block;
+    margin-bottom: var(--space-2);
+    color: var(--brand-pebble);
+    font-size: var(--text-xs);
+    line-height: var(--line-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    justify-content: space-between;
+  }
+
+  .content {
+    max-width: 704px;
+    padding: 0;
+  }
+}
+
+/* Kısa pencerede şeride yer yoktur. Üst kolu kutusundan taşıp menünün kenarına uzar. */
+@media (min-width: 960px) and (min-height: 600px) {
+  .art {
+    display: flex;
+    align-items: flex-end;
+    align-self: flex-end;
+    width: 152px;
+    height: 128px;
+    margin-right: calc(-1 * var(--space-3));
+    overflow: hidden;
+  }
+
+  .art > svg {
+    overflow: visible;
+  }
+}
+
+/* İçerik, 328 px'lik 2, 3 veya 4 kart sütununu ve yüzeyin iç boşluğunu tam alır. */
+@media (min-width: 1152px) {
+  .content {
+    max-width: 1048px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .content {
+    max-width: 1392px;
+  }
+}

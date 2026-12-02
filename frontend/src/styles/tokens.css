@@ -1,0 +1,108 @@
+/* swap: metin hiç gizli kalmaz; index.html'deki ön yükleme geçişi kısaltır. */
+@font-face {
+  font-family: 'Inter';
+  src: url('../../assets/inter/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Başarı, hata ve uyarı tonları palette yok; iki temada kontrastı ölçülerek seçildi. */
+:root {
+  --brand-bottle: #17483b;
+  --brand-forest: #0d2923;
+  --brand-pebble: #d1d1c9;
+  --brand-ivory: #f5f5f0;
+  --brand-fuchsia: #f02d91;
+  --brand-green: #2c7863;
+
+  --color-accent-strong: #d01872;
+  --color-accent-strong-hover: color-mix(in srgb, var(--color-accent-strong) 88%, black);
+  --color-on-accent: #ffffff;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --radius-sm: 4px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 20px;
+
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --line-sm: 20px;
+  --line-md: 24px;
+  --line-xl: 28px;
+
+  --touch-target: 44px;
+
+  --duration-feedback: 160ms;
+  --duration-open: 220ms;
+  --duration-slide: 400ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --color-background: #f5f5f0;
+  --color-surface: #ffffff;
+  --color-primary: #17483b;
+  --color-primary-hover: #0d2923;
+  --color-on-primary: #ffffff;
+  --color-text: #17231f;
+  --color-text-secondary: #656a64;
+  --color-primary-text: #17483b;
+  --color-border: #e2e3dc;
+  --color-input-border: #7f857f;
+  --color-success: #1b6e46;
+  --color-error: #b3261e;
+  --color-warning: #8a5300;
+  --color-focus: #17483b;
+
+  --glass-background: rgb(255 255 255 / 72%);
+  --shadow-panel: 0 16px 40px rgb(13 41 35 / 12%);
+  --shadow-surface: 0 1px 2px rgb(23 35 31 / 4%), 0 8px 24px rgb(23 35 31 / 6%);
+  --logo-tile: transparent;
+
+  --backdrop-a: color-mix(in srgb, #d1d1c9 40%, #f5f5f0);
+  --backdrop-b: color-mix(in srgb, #d1d1c9 72%, #f5f5f0);
+  --backdrop-c: color-mix(in srgb, #2c7863 20%, #f5f5f0);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-background: #111b18;
+  --color-surface: #1c3029;
+  --color-primary: #2c7863;
+  --color-primary-hover: #17483b;
+  --color-on-primary: #f3f2eb;
+  --color-text: #f3f2eb;
+  --color-text-secondary: #a9b0aa;
+  --color-primary-text: #5fb89c;
+  --color-border: #304139;
+  --color-input-border: #74877d;
+  --color-success: #74d0a0;
+  --color-error: #ff9b8a;
+  --color-warning: #f0be5a;
+  --color-focus: #5fb89c;
+
+  --glass-background: rgb(28 48 41 / 80%);
+  --shadow-panel: 0 16px 40px rgb(0 0 0 / 32%);
+  --shadow-surface: 0 1px 2px rgb(0 0 0 / 16%), 0 8px 24px rgb(0 0 0 / 20%);
+  --logo-tile: #f5f5f0;
+
+  --backdrop-a: #17231f;
+  --backdrop-b: #1c3029;
+  --backdrop-c: color-mix(in srgb, #17483b 60%, #111b18);
+}

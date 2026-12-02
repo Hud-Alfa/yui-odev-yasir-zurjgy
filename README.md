@@ -4,7 +4,7 @@
 
 ## English
 
-PaySync is an application for customer accounts and money transfers. The backend uses .NET 10 and PostgreSQL 18.
+PaySync is an application for customer accounts and money transfers. The backend uses .NET 10 and PostgreSQL 18; the frontend uses React, TypeScript and Vite.
 
 ### Backend
 
@@ -73,9 +73,43 @@ This command builds the code, runs all backend tests and checks the formatting. 
 .\test.ps1
 ```
 
+### Frontend
+
+#### Requirements
+
+- Node.js 22.22.2 or later in the 22 line, 24.15.0 or later in the 24 line, or 26 and later (npm comes with it)
+- The backend API running at `http://localhost:8080` (see Backend above)
+
+#### Run
+
+From the repository root:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173. The dev server listens only on localhost and stops if port 5173 is taken, because the API allows only this origin. To use another API address, set `VITE_API_URL` in `frontend/.env.local` (never put secrets in `VITE_` variables).
+
+The session token lives only in memory, so reloading the page asks you to sign in again.
+
+Stop the dev server with `Ctrl+C`.
+
+#### Test
+
+From the `frontend` folder:
+
+```powershell
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
 ## Türkçe
 
-PaySync, müşteri hesapları ve para transferleri için geliştirilmiş bir uygulamadır. Backend .NET 10 ve PostgreSQL 18 kullanır.
+PaySync, müşteri hesapları ve para transferleri için geliştirilmiş bir uygulamadır. Backend .NET 10 ve PostgreSQL 18, frontend React, TypeScript ve Vite kullanır.
 
 ### Backend
 
@@ -142,4 +176,38 @@ Bu komut kodu derler, bütün backend testlerini çalıştırır ve kod biçimin
 
 ```powershell
 .\test.ps1
+```
+
+### Frontend
+
+#### Gereksinimler
+
+- Node.js: 22 serisinde 22.22.2 veya üstü, 24 serisinde 24.15.0 veya üstü ya da 26 ve üstü (npm birlikte gelir)
+- `http://localhost:8080` adresinde çalışan backend API (yukarıdaki Backend bölümü)
+
+#### Çalıştırma
+
+Depo kökünden:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+http://localhost:5173 adresini açın. Geliştirme sunucusu yalnızca localhost'ta dinler ve 5173 portu doluysa başlamaz, çünkü API yalnızca bu adrese izin verir. Başka bir API adresi için `frontend/.env.local` dosyasında `VITE_API_URL` ayarlayın (`VITE_` değişkenlerine gizli bilgi koymayın).
+
+Oturum token'ı yalnızca bellekte tutulur; sayfa yenilenince yeniden giriş istenir.
+
+Geliştirme sunucusunu `Ctrl+C` ile durdurun.
+
+#### Test
+
+`frontend` klasöründen:
+
+```powershell
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PaySync</title>
+    <link rel="icon" type="image/png" href="/assets/favicon.png" />
+    <link rel="preload" href="/assets/inter/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Bilerek modül değil: tema, stiller ve ilk çizimden önce uygulanmalı. -->
+    <script src="/theme.js"></script>
+    <!-- Dev'de de çizimi bekletsin diye JS'ten değil buradan yüklenir. -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/global.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

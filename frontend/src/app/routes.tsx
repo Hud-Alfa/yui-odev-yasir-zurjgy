@@ -1,0 +1,41 @@
+import { Navigate, type RouteObject } from 'react-router'
+import { VerifyEmail } from '../features/auth/VerifyEmail/VerifyEmail'
+import { AccountsPage } from './AccountsPage'
+import { AdminPage } from './AdminPage'
+import { AuthPage } from './AuthPage'
+import { NotFoundPage, UnexpectedErrorPage } from './ErrorPage'
+import { ProtectedLayout } from './ProtectedLayout'
+
+// Koşul build'de sabit false olur; dinamik import ve sahte veri paketten çıkar.
+const previewRoutes: RouteObject[] = import.meta.env.DEV
+  ? [{ path: '/preview/*', lazy: () => import('./preview/PreviewPage') }]
+  : []
+
+export const routes: RouteObject[] = [
+  {
+    errorElement: <UnexpectedErrorPage />,
+    hydrateFallbackElement: <></>,
+    children: [
+      // Oturum varsa giriş ekranı kullanıcıyı kendi sayfasına geçirir.
+      { path: '/', element: <Navigate to="/login" replace /> },
+      {
+        element: <AuthPage />,
+        children: [
+          { path: '/login', element: null },
+          { path: '/register', element: null },
+        ],
+      },
+      { path: '/verify-email', element: <VerifyEmail /> },
+      {
+        element: <ProtectedLayout allow="Customer" />,
+        children: [{ path: '/accounts', element: <AccountsPage /> }],
+      },
+      {
+        element: <ProtectedLayout allow="Admin" />,
+        children: [{ path: '/admin', element: <AdminPage /> }],
+      },
+      ...previewRoutes,
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]

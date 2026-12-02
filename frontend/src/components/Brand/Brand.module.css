@@ -1,0 +1,27 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  line-height: var(--line-md);
+}
+
+.tile {
+  flex: none;
+  border-radius: var(--radius-control);
+  background: var(--logo-tile);
+}
+
+.tile img {
+  display: block;
+}
+
+.pay {
+  font-weight: 700;
+}
+
+/* Pebble açık zeminde okunmaz; orada "Pay" ile aynı renkte kalır. */
+.sync {
+  color: light-dark(currentColor, var(--brand-pebble));
+  font-weight: 300;
+}

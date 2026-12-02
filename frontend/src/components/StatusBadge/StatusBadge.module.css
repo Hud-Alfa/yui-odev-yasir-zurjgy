@@ -1,0 +1,10 @@
+/* Bütün kart düzenlerinde okunması için rengini karttan alır. */
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  line-height: var(--line-sm);
+  font-weight: 600;
+}

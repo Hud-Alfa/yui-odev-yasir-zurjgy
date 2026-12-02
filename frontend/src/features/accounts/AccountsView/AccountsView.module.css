@@ -1,0 +1,93 @@
+.view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--text-xl);
+  line-height: var(--line-xl);
+}
+
+.count {
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--color-text-secondary);
+}
+
+.accounts {
+  container-type: inline-size;
+}
+
+/*
+ * Sütun sayısı, kartlar en az 272 px kalacaksa artar. Uzayan kart komşusunun
+ * oranını değiştirmez. Yeni hesap kutusu bir satırda tek kalırsa satırı doldurup alçalır.
+ */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 340px);
+  align-items: start;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+@container (560px <= width < 848px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 328px));
+    justify-content: start;
+  }
+
+  .newAccount:nth-child(2n + 3) {
+    grid-column: 1 / -1;
+    --tile-ratio: auto;
+  }
+}
+
+@container (848px <= width < 1240px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 328px));
+    justify-content: start;
+  }
+
+  .newAccount:nth-child(3n + 4) {
+    grid-column: 1 / -1;
+    --tile-ratio: auto;
+  }
+}
+
+@container (width >= 1240px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 328px));
+    justify-content: start;
+  }
+
+  .newAccount:nth-child(4n + 5) {
+    grid-column: 1 / -1;
+    --tile-ratio: auto;
+  }
+}
+
+.item {
+  animation: rise var(--duration-open) var(--ease);
+}
+
+.placeholder {
+  aspect-ratio: 1.586;
+  border-radius: var(--radius-card);
+  background: var(--color-border);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

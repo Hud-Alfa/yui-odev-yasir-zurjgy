@@ -175,3 +175,43 @@ it('says the transaction is not found when it is not visible to the user', async
   expect(await screen.findByRole('alert')).toHaveTextContent('İşlem bulunamadı')
   expect(screen.getByRole('alert')).toHaveTextContent('Bu numarayla size açık bir işlem yok.')
 })
+
+const detailRow = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling!
+
+it('shows the sender and the recipient apart, marks own accounts and tells the direction', async () => {
+  fakeApi({
+    'GET /api/v1/customers/c-1/accounts': reply(200, [account('1'), account('2')]),
+    'GET /api/v1/transactions/TX-5': reply(200, {
+      ...transaction('TX-5', { type: 'Transfer' }),
+      sourceAccount: { accountNumber: '100000000001' },
+      destinationAccount: { accountNumber: '********9876', maskedName: 'B*** K***' },
+    }),
+    'GET /api/v1/transactions/TX-6': reply(200, {
+      ...transaction('TX-6', { type: 'Transfer' }),
+      sourceAccount: { accountNumber: '100000000001' },
+      destinationAccount: { accountNumber: '100000000002' },
+    }),
+  })
+  const { router } = openSignedIn('/transactions/TX-5')
+  expect(await screen.findByText('Giden')).toBeInTheDocument()
+  expect(detailRow('Gönderen hesap')).toHaveTextContent(/^100000000001Kendi hesabım$/)
+  expect(detailRow('Alıcı hesap')).toHaveTextContent(/^\*{8}9876 · B\*\*\* K\*\*\*$/)
+
+  await act(() => router.navigate('/transactions/TX-6'))
+  expect(await screen.findByText('Kendi hesaplarım arası')).toBeInTheDocument()
+  expect(detailRow('Alıcı hesap')).toHaveTextContent(/^100000000002Kendi hesabım$/)
+})
+
+it('still shows the transaction when the own accounts cannot be read', async () => {
+  fakeApi({
+    'GET /api/v1/customers/c-1/accounts': problem(503, 'TEMPORARILY_UNAVAILABLE'),
+    'GET /api/v1/transactions/TX-5': reply(200, {
+      ...transaction('TX-5'),
+      destinationAccount: { accountNumber: '100000000001' },
+    }),
+  })
+  openSignedIn('/transactions/TX-5')
+  expect(await screen.findByText(/"Kendi hesabım" işareti gösterilemiyor/)).toBeInTheDocument()
+  expect(detailRow('Alıcı hesap')).toHaveTextContent(/^100000000001$/)
+  expect(screen.queryByText('Yön', { selector: 'dt' })).not.toBeInTheDocument()
+})

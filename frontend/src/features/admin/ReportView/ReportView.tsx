@@ -1,7 +1,7 @@
 import type { AdminReport, Granularity } from '../../../api/reports'
 import { formatAmount } from '../../../components/Amount/formatAmount'
 import { texts } from '../../../texts'
-import { formatDay, formatMonth } from '../../dates'
+import { periodLabel } from '../../reports/periodLabel'
 import styles from './ReportView.module.css'
 
 const copy = texts.reports
@@ -9,11 +9,6 @@ const money = (amount: string) => formatAmount(amount) ?? amount
 const count = new Intl.NumberFormat('tr-TR')
 const percent = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 2 })
 
-const periodLabel: Record<Granularity, (day: string) => string> = {
-  Daily: formatDay,
-  Weekly: (day) => copy.week(formatDay(day)),
-  Monthly: formatMonth,
-}
 
 function Stat({ label, value, positive = false }: { label: string; value: string; positive?: boolean }) {
   return (

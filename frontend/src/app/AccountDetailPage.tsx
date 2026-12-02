@@ -42,6 +42,10 @@ export function AccountDetailPage() {
       <div className={`surface ${styles.header}`}>
         <BackLink to="/accounts">{copy.back}</BackLink>
         <h1 className={styles.title}>{copy.title}</h1>
+        {/* Toplu özet tek hesaba bağlı değil: Raporlar tüm hesaplarla açılır, oradan daraltılır. */}
+        <Link className={styles.back} to="/reports">
+          {copy.allReports}
+        </Link>
       </div>
 
       {account.kind === 'loading' && (

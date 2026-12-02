@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react'
+import { type FormEvent, useId, useState } from 'react'
 import type { Account } from '../../api/accounts'
 import type { PaymentKind } from '../../api/payments'
 import { Alert } from '../../components/Alert/Alert'
@@ -34,6 +34,18 @@ interface PaymentFormProps {
 export function PaymentForm({ kind, accounts, values, errors, message, pending, onChange, onSubmit }: PaymentFormProps) {
   const set = (name: keyof FormValues) => (event: { target: { value: string } }) =>
     onChange({ ...values, [name]: event.target.value })
+  const id = useId()
+  // Gönderen hesap alıcı olamaz; diğer aktif hesaplar "Hesaplarım" altında seçilir.
+  const own = kind === 'transfer' ? accounts.filter((account) => account.id !== values.accountId) : []
+  const [other, setOther] = useState(true)
+  const ownMode = own.length > 0 && !other
+
+  function changeSource(event: { target: { value: string } }) {
+    const source = accounts.find((account) => account.id === event.target.value)
+    // Seçili alıcı yeni gönderen olduysa seçim boşalır; aynı hesaba transfer gösterilmez.
+    const clear = ownMode && source?.accountNumber === values.destination
+    onChange({ ...values, accountId: event.target.value, destination: clear ? '' : values.destination })
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -51,9 +63,54 @@ export function PaymentForm({ kind, accounts, values, errors, message, pending, 
           value: account.id,
           label: copy.accountOption(account.accountNumber, formatAmount(account.balance) ?? account.balance),
         }))}
-        onChange={set('accountId')}
+        onChange={changeSource}
       />
-      {kind === 'transfer' && (
+      {own.length > 0 && (
+        <fieldset
+          className={styles.recipients}
+          aria-describedby={ownMode && errors.destination ? `${id}-error` : undefined}
+        >
+          <legend className={styles.legend}>{copy.fields.recipient}</legend>
+          <p className={styles.muted}>
+            {copy.fields.ownAccounts}
+          </p>
+          {own.map((account) => (
+            <label key={account.id} className={styles.option}>
+              <input
+                type="radio"
+                name={`${id}-recipient`}
+                checked={ownMode && values.destination === account.accountNumber}
+                onChange={() => {
+                  setOther(false)
+                  onChange({ ...values, destination: account.accountNumber })
+                }}
+              />
+              <span className={styles.optionText}>
+                {account.accountNumber}
+                <span className={styles.badge}>{copy.fields.own}</span>
+              </span>
+            </label>
+          ))}
+          <label className={styles.option}>
+            <input
+              type="radio"
+              name={`${id}-recipient`}
+              checked={!ownMode}
+              onChange={() => {
+                setOther(true)
+                onChange({ ...values, destination: '' })
+              }}
+            />
+            <span className={styles.optionText}>{copy.fields.otherAccount}</span>
+          </label>
+          {ownMode && errors.destination && (
+            <p className={styles.error} id={`${id}-error`}>
+              {errors.destination}
+            </p>
+          )}
+        </fieldset>
+      )}
+      {kind === 'transfer' && !ownMode && (
         <TextField
           label={copy.fields.destination}
           hint={copy.fields.destinationHint}

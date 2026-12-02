@@ -46,6 +46,12 @@ export function startTheme(): () => void {
   const preferred = (): Theme => choice ?? (system.matches ? 'dark' : 'light')
   const follow = () => change(preferred())
   choice = readChoice()
+  try {
+    // Eski düzenlenebilir ana sayfa düzeni; artık okunmuyor, iz kalmasın.
+    localStorage.removeItem('paysync.home')
+  } catch {
+    // Depolama kapalı.
+  }
   apply(preferred())
   system.addEventListener('change', follow)
   return () => system.removeEventListener('change', follow)

@@ -2,25 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { type Account, listAccounts, openAccount } from '../api/accounts'
 import { getFirstName } from '../api/customers'
+import { Amount } from '../components/Amount/Amount'
 import type { NewAccountTileProps } from '../components/NewAccountTile/NewAccountTile'
 import { SelectField } from '../components/SelectField/SelectField'
 import { type AccountsState, AccountsView } from '../features/accounts/AccountsView/AccountsView'
 import { errorMessage } from '../features/errorMessage'
-import type { ListState } from '../features/home/balances'
-import { Distribution, TotalBalance } from '../features/home/BalanceSummary/BalanceSummary'
-import { HomeLayout } from '../features/home/HomeLayout/HomeLayout'
-import { readLayout, saveLayout, type Tile, type TileType } from '../features/home/layout'
+import { summarize } from '../features/home/balances'
+import { buildReport, lastMonths, loadTransactions } from '../features/reports/clientReport'
 import { texts } from '../texts'
+import { FlowPanel, type PanelState, RecentPanel, ShortcutsPanel } from './HomeTiles'
 import styles from './HomeTiles.module.css'
-import { MonthSummaryTile, QuickActionsTile, RecentTransactionsTile } from './HomeTiles'
 import type { SignedIn } from './ProtectedLayout'
 import { useResource } from './useResource'
 
 type ListResult = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; accounts: Account[] }
 
+const copy = texts.home
 const accountPath = (id: string) => `/accounts/${encodeURIComponent(id)}`
 
-/** Girişten sonraki ilk sayfa: düzenlenebilir kutular. Seçim ve bakiye gizleme yalnızca bellektedir. */
+/** Sabit panel (K55): özetler varsayılan olarak tüm hesaplarındır, hesap seçimiyle daralır. Seçim yalnızca bellektedir. */
 export function HomePage() {
   const { session, user } = useOutletContext<SignedIn>()
   // getMe, müşteride customerId'yi zorunlu tutar.
@@ -28,9 +28,10 @@ export function HomePage() {
   const [list, setList] = useState<ListResult>({ kind: 'loading' })
   const [step, setStep] = useState<NewAccountTileProps['step']>('idle')
   const [createError, setCreateError] = useState<string>()
-  const [layout, setLayout] = useState<Tile[]>(readLayout)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [scope, setScope] = useState('all')
   const [hidden, setHidden] = useState(false)
+  // Aralık sayfa açılınca belirlenir; ay dönerse sayfaya yeniden gelince güncellenir.
+  const [range] = useState(() => lastMonths(new Date(), 6))
   // Çift tıklama, pending ekrana yansımadan da yakalanır.
   const opening = useRef(false)
   const lastLoad = useRef(0)
@@ -61,6 +62,15 @@ export function HomePage() {
     return () => controller.abort()
   }, [load])
 
+  const accounts = list.kind === 'ready' ? list.accounts : []
+  // Hesap açılınca liste yenilenir; işlemler yalnızca kimlikler değişirse yeniden okunur.
+  const ids = accounts.map((account) => account.id).join(',')
+  const loadFlow = useCallback(
+    (signal: AbortSignal) => loadTransactions(session, ids.split(','), range, signal),
+    [session, ids, range],
+  )
+  const [flow, retryFlow] = useResource(ids ? loadFlow : null)
+
   async function confirm() {
     if (opening.current) return
     opening.current = true
@@ -86,85 +96,99 @@ export function HomePage() {
     void load()
   }
 
-  const accounts = list.kind === 'ready' ? list.accounts : []
-  const selected = accounts.find((account) => account.id === selectedId) ?? accounts[0] ?? null
-  const hasAccountsTile = layout.some((tile) => tile.type === 'accounts')
-  const listState: ListState =
-    list.kind === 'error' ? { kind: 'error', onRetry: hasAccountsTile ? undefined : retryList } : list
+  const selected = accounts.find((account) => account.id === scope)
+  const scoped = selected ? [selected] : accounts
+  const summary = summarize(scoped)
   const accountsState: AccountsState = list.kind === 'error' ? { ...list, onRetry: retryList } : list
-  const balances = { hidden, onToggle: () => setHidden(!hidden) }
-  const tileProps = { session, account: selected, listKind: list.kind, hidden }
+  const canOpen = user.customerStatus === 'Active'
 
-  function renderTile(type: TileType) {
-    switch (type) {
-      case 'accounts':
-        return (
-          <AccountsView
-            state={accountsState}
-            accountPath={accountPath}
-            balances={balances}
-            newAccountBlocked={user.customerStatus === 'Suspended' ? texts.accounts.create.blocked : undefined}
-            newAccount={
-              user.customerStatus === 'Active'
-                ? {
-                    step,
-                    error: createError,
-                    onStart: () => setStep('confirm'),
-                    onCancel: () => {
-                      setStep('idle')
-                      setCreateError(undefined)
-                    },
-                    onConfirm: confirm,
-                  }
-                : undefined
-            }
-          />
-        )
-      case 'quick':
-        return (
-          <QuickActionsTile
-            userId={user.userId}
-            accountId={selected?.status === 'Active' ? selected.id : undefined}
-            active={user.customerStatus === 'Active'}
-          />
-        )
-      case 'total':
-        return <TotalBalance state={listState} hidden={hidden} />
-      case 'distribution':
-        return <Distribution state={listState} hidden={hidden} />
-      case 'recent':
-        return <RecentTransactionsTile {...tileProps} />
-      case 'month':
-        return <MonthSummaryTile {...tileProps} />
-    }
+  let panel: PanelState
+  if (list.kind === 'loading') panel = { kind: 'loading' }
+  // Hesap listesinin hatası ve yeniden deneme düğmesi hesaplar kutusundadır.
+  else if (list.kind === 'error') panel = { kind: 'error' }
+  else if (accounts.length === 0) panel = { kind: 'noAccounts' }
+  else if (flow.kind === 'loading') panel = { kind: 'loading' }
+  else if (flow.kind === 'error') panel = { kind: 'error', error: flow.error, onRetry: retryFlow }
+  else {
+    const ownNumbers = new Set(accounts.map((account) => account.accountNumber))
+    const report = buildReport(flow.data.byAccount, scoped.map((account) => account.id), ownNumbers, range, 'Monthly')
+    panel = report
+      ? { kind: 'ready', report, truncated: flow.data.truncated }
+      : { kind: 'error', error: { kind: 'invalid' } }
   }
 
   return (
-    <HomeLayout
-      tiles={layout}
-      onSave={(tiles) => {
-        setLayout(tiles)
-        return saveLayout(tiles)
-      }}
-      renderTile={renderTile}
-      header={
-        <>
-          <h1 className={styles.greeting}>{texts.home.greeting(name.kind === 'ready' ? name.data : undefined)}</h1>
-          {accounts.length > 1 && (
-            <div className={styles.picker}>
-              <SelectField
-                label={texts.home.account}
-                value={selected?.id}
-                options={accounts.map((account) => ({
-                  value: account.id,
-                  label: texts.home.accountNumber(account.accountNumber),
-                }))}
-                onChange={(event) => setSelectedId(event.target.value)}
-              />
-            </div>
-          )}
-        </>
-      }
-    />
+    <div className={styles.home}>
+      <div className={styles.header}>
+        <div>
+          <h1 className={styles.title}>{copy.title}</h1>
+          <p className={styles.muted}>{copy.greeting(name.kind === 'ready' ? name.data : undefined)}</p>
+        </div>
+        {accounts.length > 1 && (
+          <div className={styles.picker}>
+            <SelectField
+              label={copy.scope}
+              value={selected?.id ?? 'all'}
+              options={[
+                { value: 'all', label: copy.allAccounts },
+                ...accounts.map((account) => ({ value: account.id, label: copy.accountNumber(account.accountNumber) })),
+              ]}
+              onChange={(event) => setScope(event.target.value)}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className={styles.accounts}>
+        <AccountsView
+          compact
+          state={accountsState}
+          accountPath={accountPath}
+          balances={{ hidden, onToggle: () => setHidden(!hidden) }}
+          summary={
+            accounts.length > 0 && (
+              <p className={styles.total}>
+                <span className={styles.muted}>{selected ? copy.balance : copy.total}</span>
+                <span className={styles.totalValue}>
+                  <Amount value={summary?.total ?? ''} hidden={hidden} />
+                </span>
+              </p>
+            )
+          }
+          newAccountBlocked={user.customerStatus === 'Suspended' ? texts.accounts.create.blocked : undefined}
+          newAccount={
+            canOpen
+              ? {
+                  step,
+                  error: createError,
+                  onStart: () => setStep('confirm'),
+                  onCancel: () => {
+                    setStep('idle')
+                    setCreateError(undefined)
+                  },
+                  onConfirm: confirm,
+                }
+              : undefined
+          }
+        />
+      </div>
+
+      <FlowPanel className={styles.flow} state={panel} hidden={hidden} />
+
+      <ShortcutsPanel
+        className={styles.shortcutsPanel}
+        userId={user.userId}
+        accountId={selected?.status === 'Active' ? selected.id : undefined}
+        active={canOpen}
+        onNewAccount={canOpen && list.kind === 'ready' ? () => setStep('confirm') : undefined}
+      />
+
+      <RecentPanel
+        className={styles.recent}
+        state={panel}
+        hidden={hidden}
+        historyPath={selected ? `/history?account=${encodeURIComponent(selected.id)}` : '/history'}
+      />
+    </div>
   )
 }

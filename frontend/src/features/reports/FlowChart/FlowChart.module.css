@@ -1,0 +1,79 @@
+.chart {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-height: 160px;
+  margin: 0;
+}
+
+/* Yatay çizgiler ölçeği gösterir; renk yalnızca sütunlarda. */
+.plot {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-height: 0;
+  background: linear-gradient(to top, var(--color-border) 1px, transparent 1px) 0 0 / 100% 25%;
+}
+
+.period {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  min-height: 0;
+  border-bottom: 1px solid var(--color-input-border);
+}
+
+.bars > span {
+  flex: 0 1 16px;
+  min-width: 2px;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+/* Giriş yeşil; çıkış nötr ama yüzeye karşı 3:1'in üstünde. */
+.in {
+  background: var(--color-primary);
+}
+
+.out {
+  background: var(--color-input-border);
+}
+
+.tick {
+  min-height: var(--line-sm);
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--line-sm);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-sm);
+}

@@ -51,3 +51,8 @@ const dayName = new Intl.DateTimeFormat('tr-TR', { timeZone, dateStyle: 'medium'
 export const formatDay = (day: string) => dayName.format(new Date(`${day}T12:00:00Z`))
 
 export const formatMonth = (day: string) => monthName.format(new Date(`${day}T12:00:00Z`))
+
+const shortMonth = new Intl.DateTimeFormat('tr-TR', { timeZone, month: 'short' })
+
+/** Grafik ekseni için kısa ay adı, örneğin "Ara". */
+export const formatMonthShort = (day: string) => shortMonth.format(new Date(`${day}T12:00:00Z`))

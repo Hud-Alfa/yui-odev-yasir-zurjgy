@@ -3,7 +3,9 @@ import { VerifyEmail } from '../features/auth/VerifyEmail/VerifyEmail'
 import { AccountDetailPage } from './AccountDetailPage'
 import { AdminPage } from './AdminPage'
 import { AuthPage } from './AuthPage'
+import { CustomerReportsPage } from './CustomerReportsPage'
 import { NotFoundPage, UnexpectedErrorPage } from './ErrorPage'
+import { HistoryPage } from './HistoryPage'
 import { HomePage } from './HomePage'
 import { PaymentPage } from './PaymentPage'
 import { ProtectedLayout } from './ProtectedLayout'
@@ -40,6 +42,8 @@ export const routes: RouteObject[] = [
           { path: '/payments/transfer', element: <PaymentPage kind="transfer" key="transfer" /> },
           { path: '/payments/deposit', element: <PaymentPage kind="deposit" key="deposit" /> },
           { path: '/payments/withdrawal', element: <PaymentPage kind="withdrawal" key="withdrawal" /> },
+          { path: '/history', element: <HistoryPage /> },
+          { path: '/reports', element: <CustomerReportsPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],
       },

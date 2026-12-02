@@ -1,28 +1,6 @@
 import { expect, it } from 'vitest'
 import { monthRange } from '../../src/features/dates'
 import { toQuery } from '../../src/features/history/filters'
-import { defaultLayout, parseLayout } from '../../src/features/home/layout'
-
-it.each([
-  ['broken JSON', '{"version":1,'],
-  ['an old version', JSON.stringify({ version: 0, tiles: [{ type: 'total', width: 'half' }] })],
-  ['a repeated tile', JSON.stringify({ version: 1, tiles: [{ type: 'total', width: 'half' }, { type: 'total', width: 'full' }] })],
-  ['an unknown tile', JSON.stringify({ version: 1, tiles: [{ type: 'transfer', width: 'half' }] })],
-  ['an extra field', JSON.stringify({ version: 1, tiles: [{ type: 'total', width: 'half', balance: '10.00' }] })],
-  ['a wrong width', JSON.stringify({ version: 1, tiles: [{ type: 'total', width: 'wide' }] })],
-  ['not an object', '[]'],
-])('falls back to the default layout for %s', (_, text) => {
-  expect(parseLayout(text)).toEqual(defaultLayout)
-})
-
-it('keeps a valid saved layout, also an empty one', () => {
-  const tiles = [
-    { type: 'month', width: 'full' },
-    { type: 'accounts', width: 'half' },
-  ]
-  expect(parseLayout(JSON.stringify({ version: 1, tiles }))).toEqual(tiles)
-  expect(parseLayout(JSON.stringify({ version: 1, tiles: [] }))).toEqual([])
-})
 
 it('takes the month from the Istanbul calendar', () => {
   // UTC'de hâlâ 30 Kasım, İstanbul'da 1 Aralık 00:30.

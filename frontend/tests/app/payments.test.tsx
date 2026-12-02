@@ -453,3 +453,34 @@ it('lets a customer with a PIN set it again from settings', async () => {
   await user.click(await screen.findByRole('button', { name: 'PIN’i unuttum, yeniden kur' }))
   expect(screen.getByRole('heading', { name: 'İşlem PIN’i kurun' })).toBeInTheDocument()
 })
+
+it('offers the other own accounts as recipients, marks them and never the sender', async () => {
+  const fake = api({ [accounts]: reply(200, [account('1', '5000.00'), account('2'), account('3', '0.00', 'Passive')]) })
+  const { user } = openSignedIn('/payments/transfer')
+  const recipients = await screen.findByRole('group', { name: 'Alıcı' })
+  const own = within(recipients).getAllByRole('radio')
+  // Gönderen (1) ve pasif hesap (3) listede yok; yalnızca 2 ve "Başka hesap".
+  expect(own.map((radio) => radio.closest('label')!.textContent)).toEqual(['100000000002Kendi hesabım', 'Başka hesap'])
+  expect(within(recipients).getByRole('radio', { name: 'Başka hesap' })).toBeChecked()
+
+  await user.click(within(recipients).getByRole('radio', { name: /100000000002/ }))
+  expect(screen.queryByLabelText(/Alıcı hesap numarası/)).not.toBeInTheDocument()
+  await user.type(screen.getByLabelText(/Tutar/), '10')
+  await user.click(screen.getByRole('button', { name: 'Devam et' }))
+  await screen.findByRole('heading', { name: 'İşlemi onaylayın' })
+  expect(bodyOf(fake, prepareTransfer)).toMatchObject({ sourceAccountId: '1', destinationAccountNumber: '100000000002' })
+})
+
+it('drops the own recipient when it becomes the sender', async () => {
+  api({ [accounts]: reply(200, [account('1', '5000.00'), account('2', '10.00')]) })
+  const { user } = openSignedIn('/payments/transfer')
+  const recipients = await screen.findByRole('group', { name: 'Alıcı' })
+  await user.click(within(recipients).getByRole('radio', { name: /100000000002/ }))
+  await user.selectOptions(screen.getByLabelText('Gönderen hesap'), '100000000002 · ₺10,00')
+  const now = screen.getByRole('group', { name: 'Alıcı' })
+  expect(within(now).getAllByRole('radio').map((radio) => radio.closest('label')!.textContent)).toEqual([
+    '100000000001Kendi hesabım',
+    'Başka hesap',
+  ])
+  expect(within(now).getAllByRole('radio').some((radio) => (radio as HTMLInputElement).checked)).toBe(false)
+})

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import { AccountCard } from '../../../components/AccountCard/AccountCard'
 import { Button } from '../../../components/Button/Button'
@@ -35,21 +35,35 @@ interface AccountsViewProps {
   accountPath?: (id: string) => string
   /** Verilirse bakiye gizleme sayfadaki diğer tutarlarla ortak olur. */
   balances?: { hidden: boolean; onToggle: () => void }
+  /** Ana sayfa: tek yüzey, küçük kartlar yatay şeritte. */
+  compact?: boolean
+  /** Verilirse başlıktaki hesap sayısının yerine geçer (ör. toplam bakiye). */
+  summary?: ReactNode
 }
 
-export function AccountsView({ state, newAccount, newAccountBlocked, accountPath, balances }: AccountsViewProps) {
+export function AccountsView({
+  state,
+  newAccount,
+  newAccountBlocked,
+  accountPath,
+  balances,
+  compact = false,
+  summary,
+}: AccountsViewProps) {
   const copy = texts.accounts
   const [ownHidden, setOwnHidden] = useState(false)
   const balancesHidden = balances?.hidden ?? ownHidden
   const setBalancesHidden = balances ? balances.onToggle : () => setOwnHidden(!ownHidden)
   const accounts = state.kind === 'ready' ? state.accounts : []
+  // Sıkışık görünümde iç bölümler ayrı kart değil, tek yüzeyin parçasıdır.
+  const surface = compact ? '' : 'surface '
 
   return (
-    <div className={styles.view}>
-      <div className={`surface ${styles.header}`}>
+    <div className={compact ? `surface ${styles.view} ${styles.compact}` : styles.view}>
+      <div className={`${surface}${styles.header}`}>
         <div>
           <h2 className={styles.title}>{copy.title}</h2>
-          {accounts.length > 0 && <p className={styles.count}>{copy.count(accounts.length)}</p>}
+          {summary ?? (accounts.length > 0 && <p className={styles.count}>{copy.count(accounts.length)}</p>)}
         </div>
         {accounts.length > 0 && (
           <Button
@@ -63,7 +77,7 @@ export function AccountsView({ state, newAccount, newAccountBlocked, accountPath
       </div>
 
       {state.kind === 'loading' && (
-        <div className={`surface ${styles.accounts}`}>
+        <div className={`${surface}${styles.accounts}`}>
           <p className="visually-hidden" role="status">
             {copy.loading}
           </p>
@@ -94,7 +108,7 @@ export function AccountsView({ state, newAccount, newAccountBlocked, accountPath
             </StatePanel>
           )}
           {(accounts.length > 0 || newAccount || newAccountBlocked) && (
-            <div className={`surface ${styles.accounts}`}>
+            <div className={`${surface}${styles.accounts}`}>
               <ul className={styles.grid} aria-label={copy.listLabel}>
                 {accounts.map(({ id, ...account }, index) => {
                   const tone = tones[index % tones.length]

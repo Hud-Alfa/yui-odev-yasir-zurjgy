@@ -16,7 +16,15 @@ const sections = texts.shell.sections
 // Yalnızca var olan rotalar; ödeme sayfaları hesabı kendi içinde seçtirir.
 const navGroups: Record<User['role'], NavGroup[]> = {
   Customer: [
-    { label: sections.home, items: [{ to: '/accounts', label: texts.home.nav, icon: 'home' }] },
+    {
+      label: sections.home,
+      items: [
+        // end: hesap detayında Ana sayfa değil, Hesaplar ve geçmiş seçili görünür.
+        { to: '/accounts', label: texts.home.nav, icon: 'home', end: true },
+        { to: '/history', label: texts.historyPage.nav, icon: 'clock' },
+        { to: '/reports', label: texts.customerReports.title, icon: 'chart' },
+      ],
+    },
     {
       label: sections.payments,
       items: [

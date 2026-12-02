@@ -84,3 +84,69 @@
     margin: 0;
   }
 }
+
+.recipients {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  font-weight: 600;
+}
+
+/* Satırın tamamı tıklanır; radyo düğmesi yerel kalır, klavye ok tuşlarıyla gezer. */
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.option:has(input:checked) {
+  border-color: var(--color-primary-text);
+  background: var(--color-surface-active);
+}
+
+.option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.optionText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rozet metindir, renk tek başına anlam taşımaz. */
+.badge {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-active);
+  color: var(--color-primary-text);
+  font-size: var(--text-xs);
+  line-height: var(--line-sm);
+  font-weight: 600;
+}
+
+.error {
+  color: var(--color-error);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+}

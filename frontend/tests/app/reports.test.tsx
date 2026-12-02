@@ -132,5 +132,7 @@ it('keeps a customer out of the reports page', async () => {
   const { router } = openSignedIn('/admin/reports')
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/accounts'))
   expect(api.calls().some((call) => call.includes('/reports/'))).toBe(false)
-  expect(screen.queryByRole('link', { name: 'Raporlar' })).not.toBeInTheDocument()
+  // Müşterinin menüsündeki Raporlar kendi sayfasıdır (K55); yönetici raporuna bağlantı yok.
+  for (const link of screen.getAllByRole('link', { name: 'Raporlar' })) expect(link).toHaveAttribute('href', '/reports')
+  expect(document.querySelector('a[href="/admin/reports"]')).toBeNull()
 })

@@ -116,3 +116,27 @@
   line-height: var(--line-sm);
   color: var(--color-text-secondary);
 }
+
+/* Ana sayfa (K55): kartlar 200 px genişlikte tek satırda; sığmayanlar şeritte yatay kayar, sayfa uzamaz. */
+.compact {
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.compact .title {
+  font-size: var(--text-md);
+  line-height: var(--line-md);
+}
+
+.compact .grid {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 200px;
+  justify-content: start;
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+}
+
+.compact .newAccount {
+  grid-column: auto;
+}

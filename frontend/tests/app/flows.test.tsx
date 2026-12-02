@@ -132,14 +132,14 @@ it('shows the accounts of the customer in API order after sign-in', async () => 
     'TRY hesabı, Hesap no 100000000001',
   ])
   expect(within(cards[0]).getByText('₺1.250,50')).toBeInTheDocument()
-  // Ad profilden, son işlemler ve ay özeti ilk (seçili) hesaptan okunur.
+  // Ad profilden; grafik ve son işlemler bütün hesapların işlemlerinden (K55) okunur.
   expect(api.calls()).toEqual([
     'POST /api/v1/auth/login',
     'GET /api/v1/me',
     'GET /api/v1/customers/c-1',
     'GET /api/v1/customers/c-1/accounts',
     'GET /api/v1/accounts/2/transactions',
-    'GET /api/v1/reports/accounts/2/movements',
+    'GET /api/v1/accounts/1/transactions',
   ])
 
   // Gizli bakiye DOM'da ve ekran okuyucu metninde yoktur.
@@ -226,7 +226,8 @@ it('opens an account once on a double click and refreshes the list', async () =>
 
   await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
   expect(api.calls().filter((call) => call.startsWith('POST /api/v1/customers'))).toHaveLength(1)
-  expect(JSON.parse(api.fetch.mock.calls.at(-2)![1].body as string)).toEqual({ currency: 'TRY' })
+  const post = api.fetch.mock.calls.find(([url, init]) => init.method === 'POST' && String(url).endsWith('/customers/c-1/accounts'))!
+  expect(JSON.parse(post[1].body as string)).toEqual({ currency: 'TRY' })
 })
 
 it.each([
@@ -257,7 +258,9 @@ it('refreshes the list first when the result of opening is unknown', async () =>
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Hesabın açılıp açılmadığı anlaşılamadı')
   expect(screen.getAllByRole('article')).toHaveLength(2)
-  expect(api.calls().slice(-2)).toEqual(['POST /api/v1/customers/c-1/accounts', 'GET /api/v1/customers/c-1/accounts'])
+  // Ana sayfanın işlem istekleri sayılmaz; sıra hesap açma ve liste yenilemedir.
+  const accountCalls = api.calls().filter((call) => !call.endsWith('/transactions'))
+  expect(accountCalls.slice(-2)).toEqual(['POST /api/v1/customers/c-1/accounts', 'GET /api/v1/customers/c-1/accounts'])
   // Kullanıcı karar verene kadar yeniden gönderilmez.
   expect(screen.getByRole('button', { name: 'Hesabı aç' })).toBeInTheDocument()
 })

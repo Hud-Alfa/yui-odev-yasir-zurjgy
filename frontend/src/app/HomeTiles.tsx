@@ -1,152 +1,135 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { getMovementTotals } from '../api/reports'
-import { listTransactions } from '../api/transactions'
-import { Amount } from '../components/Amount/Amount'
+import type { ApiError } from '../api/client'
+import type { AccountTransaction } from '../api/transactions'
 import { Button } from '../components/Button/Button'
-import { formatMonth, monthRange } from '../features/dates'
+import { Icon } from '../components/Icon/Icon'
+import { formatMonthShort } from '../features/dates'
 import { errorMessage } from '../features/errorMessage'
 import { TransactionList } from '../features/history/TransactionList/TransactionList'
 import { Muted, TilePanel } from '../features/home/TilePanel/TilePanel'
 import { paymentPath } from '../features/payments/paths'
 import { QuickLinks } from '../features/payments/QuickLinks'
 import { readPending } from '../features/payments/rules'
-import type { Session } from '../storage/session'
+import { type ClientReport, maxPerAccount } from '../features/reports/clientReport'
+import { FlowChart } from '../features/reports/FlowChart/FlowChart'
 import { texts } from '../texts'
 import styles from './HomeTiles.module.css'
-import { type Resource, useResource } from './useResource'
 
 const copy = texts.home
 
-interface TileProps {
-  session: Session
-  /** Seçili hesap; liste yüklenmediyse veya hesap yoksa null. */
-  account: { id: string; accountNumber: string } | null
-  /** Hesap listesinin durumu; seçili hesap yokken ne yazılacağını belirler. */
-  listKind: 'loading' | 'error' | 'ready'
-  hidden: boolean
-}
+/** Hesap listesi ve işlemlerden türeyen kutuların ortak durumu. */
+export type PanelState =
+  | { kind: 'loading' }
+  | { kind: 'noAccounts' }
+  | { kind: 'error'; error?: ApiError; onRetry?: () => void }
+  | { kind: 'ready'; report: ClientReport; truncated: boolean }
 
-/** Kutunun kendi hatası; sayfanın geri kalanı çalışmaya devam eder. */
-function TileState<T>({ resource, title, onRetry }: { resource: Resource<T>; title: string; onRetry: () => void }) {
-  if (resource.kind === 'loading') return <Muted>{copy.loading}</Muted>
-  if (resource.kind !== 'error') return null
+function PanelProblem({ state, title }: { state: Exclude<PanelState, { kind: 'ready' }>; title: string }) {
+  if (state.kind === 'loading') return <Muted>{copy.loading}</Muted>
+  if (state.kind === 'noAccounts') return <Muted>{copy.noAccounts}</Muted>
   return (
     <div className={styles.problem}>
-      <Muted>{errorMessage(resource.error)}</Muted>
-      <Button variant="outline" aria-label={`${title}: ${texts.common.retry}`} onClick={onRetry}>
-        {texts.common.retry}
-      </Button>
+      <Muted>{state.error ? errorMessage(state.error) : copy.listFailed}</Muted>
+      {state.onRetry && (
+        <Button variant="outline" aria-label={`${title}: ${texts.common.retry}`} onClick={state.onRetry}>
+          {texts.common.retry}
+        </Button>
+      )}
     </div>
   )
 }
 
-function NoAccount({ listKind }: { listKind: TileProps['listKind'] }) {
-  return <Muted>{listKind === 'ready' ? copy.noAccounts : listKind === 'loading' ? copy.loading : copy.listFailed}</Muted>
-}
-
-export function RecentTransactionsTile({ session, account, listKind, hidden }: TileProps) {
-  const id = account?.id
-  const load = useCallback(
-    (signal: AbortSignal) => listTransactions(session, id!, { sort: '-createdAt' }, { limit: 5, signal }),
-    [session, id],
-  )
-  const [recent, retry] = useResource(id ? load : null)
-  const title = copy.tileTitles.recent
-
+export function FlowPanel({ state, hidden, className }: { state: PanelState; hidden: boolean; className?: string }) {
+  const title = copy.flowTitle
   return (
-    <TilePanel title={title} subtitle={account ? copy.accountNumber(account.accountNumber) : undefined}>
-      {!account ? (
-        <NoAccount listKind={listKind} />
-      ) : recent.kind === 'ready' ? (
+    <TilePanel title={title} subtitle={copy.flowNote} className={className}>
+      {state.kind === 'ready' ? (
         <>
-          {recent.data.items.length === 0 ? (
-            <Muted>{texts.history.empty}</Muted>
-          ) : (
-            <TransactionList items={recent.data.items} amountsHidden={hidden} />
-          )}
-          <Link className={styles.link} to={`/accounts/${encodeURIComponent(account.id)}`}>
-            {copy.allHistory}
-          </Link>
+          <FlowChart periods={state.report.periods} label={formatMonthShort} title={title} hidden={hidden} />
+          {state.truncated && <Muted>{copy.truncated(maxPerAccount)}</Muted>}
         </>
       ) : (
-        <TileState resource={recent} title={title} onRetry={retry} />
+        <PanelProblem state={state} title={title} />
       )}
     </TilePanel>
   )
 }
 
-export function MonthSummaryTile({ session, account, listKind, hidden }: TileProps) {
-  const id = account?.id
-  // Ay, kutu açıldığında belirlenir; ay dönerse sayfaya yeniden gelince güncellenir.
-  const [{ from, to }] = useState(() => monthRange(new Date()))
-  const load = useCallback(
-    (signal: AbortSignal) => getMovementTotals(session, id!, { from, to }, signal),
-    [session, id, from, to],
-  )
-  const [totals, retry] = useResource(id ? load : null)
-  const title = copy.tileTitles.month
-  const subtitle = account ? `${formatMonth(from)} · ${copy.accountNumber(account.accountNumber)}` : formatMonth(from)
-
+export function RecentPanel({
+  state,
+  hidden,
+  historyPath,
+  className,
+}: {
+  state: PanelState
+  hidden: boolean
+  historyPath: string
+  className?: string
+}) {
+  const title = copy.recent
+  const items: AccountTransaction[] = state.kind === 'ready' ? state.report.recent : []
   return (
-    <TilePanel title={title} subtitle={subtitle}>
-      {!account ? (
-        <NoAccount listKind={listKind} />
-      ) : totals.kind === 'ready' ? (
-        <>
-          <dl className={styles.totals}>
-            <div>
-              <dt>{copy.month.opening}</dt>
-              <dd>
-                <Amount value={totals.data.openingBalance} hidden={hidden} />
-              </dd>
-            </div>
-            <div>
-              <dt>{copy.month.in}</dt>
-              <dd>
-                <Amount value={totals.data.in} hidden={hidden} />
-              </dd>
-            </div>
-            <div>
-              <dt>{copy.month.out}</dt>
-              <dd>
-                <Amount value={totals.data.out} hidden={hidden} />
-              </dd>
-            </div>
-            <div>
-              <dt>{copy.month.closing}</dt>
-              <dd>
-                <Amount value={totals.data.closingBalance} hidden={hidden} />
-              </dd>
-            </div>
-          </dl>
-          <Muted>{copy.month.note}</Muted>
-        </>
+    <TilePanel title={title} className={className}>
+      {state.kind !== 'ready' ? (
+        <PanelProblem state={state} title={title} />
+      ) : items.length === 0 ? (
+        <Muted>{copy.recentEmpty}</Muted>
       ) : (
-        <TileState resource={totals} title={title} onRetry={retry} />
+        <TransactionList items={items} amountsHidden={hidden} label={title} />
+      )}
+      {state.kind === 'ready' && (
+        <Link className={styles.link} to={historyPath}>
+          {copy.allHistory}
+        </Link>
       )}
     </TilePanel>
   )
 }
 
-/** Para gönder / Yükle / Çek; sonucu belirsiz işlem varsa önce ona yönlendirir. */
-export function QuickActionsTile({ userId, accountId, active }: { userId: string; accountId?: string; active: boolean }) {
+/** Para işlemleri, rapor ve yeni hesap; sonucu belirsiz işlem varsa önce ona yönlendirir. */
+export function ShortcutsPanel({
+  userId,
+  accountId,
+  active,
+  onNewAccount,
+  className,
+}: {
+  userId: string
+  accountId?: string
+  active: boolean
+  onNewAccount?: () => void
+  className?: string
+}) {
   const [pending] = useState(() => readPending(userId))
-  const title = copy.tileTitles.quick
+  const title = copy.shortcuts
   return (
-    <TilePanel title={title}>
-      {!active ? (
-        <Muted>{texts.payments.quickBlocked}</Muted>
-      ) : (
-        <>
-          {pending && (
-            <Link className={styles.link} to={paymentPath('authorizationId' in pending ? 'transfer' : 'deposit')}>
-              {texts.payments.pendingLink}
-            </Link>
-          )}
-          <QuickLinks accountId={accountId} label={title} />
-        </>
+    <TilePanel title={title} className={className}>
+      {!active && <Muted>{texts.payments.quickBlocked}</Muted>}
+      {active && pending && (
+        <Link className={styles.link} to={paymentPath('authorizationId' in pending ? 'transfer' : 'deposit')}>
+          {texts.payments.pendingLink}
+        </Link>
       )}
+      <div className={styles.shortcuts}>
+        {active && <QuickLinks accountId={accountId} label={texts.payments.quick} />}
+        <ul className={styles.extra} aria-label={title}>
+          <li>
+            <Link className={styles.shortcut} to="/reports">
+              <Icon name="chart" />
+              {copy.report}
+            </Link>
+          </li>
+          {onNewAccount && (
+            <li>
+              <button type="button" className={styles.shortcut} onClick={onNewAccount}>
+                <Icon name="plus" />
+                {copy.newAccount}
+              </button>
+            </li>
+          )}
+        </ul>
+      </div>
     </TilePanel>
   )
 }

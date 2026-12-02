@@ -4,7 +4,7 @@
 
 ## English
 
-Every endpoint except the health checks starts with `/api/v1`. In Development, Scalar at `/scalar` and the OpenAPI document at `/openapi/v1.json` list the fields, limits and responses. Both are off in the release stack and return `404`.
+Every endpoint except the health checks starts with `/api/v1`. In Development, Scalar at `/scalar` and the OpenAPI document at `/openapi/v1.json` list the fields, limits and responses. Both are off in the release stack and return `404`. A copy of the OpenAPI document, exported from the Development API, is in [openapi.json](openapi.json); it can be opened in any OpenAPI viewer without running the app.
 
 To try the API in Scalar, sign in with `POST /auth/login` and put the `accessToken` in the Bearer field. It is valid for 30 minutes and is not saved, so it has to be entered again after a reload.
 
@@ -76,7 +76,7 @@ Amounts are strings with at most two decimal places, for example `"1250.50"`. Am
 
 ## Türkçe
 
-Sağlık kontrolleri dışındaki bütün endpoint'ler `/api/v1` ile başlar. Development ortamında `/scalar` adresindeki Scalar ve `/openapi/v1.json` belgesi alanları, sınırları ve cevapları listeler. Teslim yığınında ikisi de kapalıdır ve `404` döner.
+Sağlık kontrolleri dışındaki bütün endpoint'ler `/api/v1` ile başlar. Development ortamında `/scalar` adresindeki Scalar ve `/openapi/v1.json` belgesi alanları, sınırları ve cevapları listeler. Teslim yığınında ikisi de kapalıdır ve `404` döner. Development API'den alınmış OpenAPI belgesinin bir kopyası [openapi.json](openapi.json) dosyasındadır; uygulama çalıştırılmadan herhangi bir OpenAPI görüntüleyicide açılabilir.
 
 API'yi Scalar'da denemek için `POST /auth/login` ile giriş yapın ve `accessToken` değerini Bearer alanına yazın. Token 30 dakika geçerlidir ve saklanmaz; sayfa yenilenince yeniden girilmelidir.
 

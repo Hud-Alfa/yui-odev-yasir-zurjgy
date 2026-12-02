@@ -132,7 +132,15 @@ it('shows the accounts of the customer in API order after sign-in', async () => 
     'TRY hesabı, Hesap no 100000000001',
   ])
   expect(within(cards[0]).getByText('₺1.250,50')).toBeInTheDocument()
-  expect(api.calls()).toEqual(['POST /api/v1/auth/login', 'GET /api/v1/me', 'GET /api/v1/customers/c-1/accounts'])
+  // Ad profilden, son işlemler ve ay özeti ilk (seçili) hesaptan okunur.
+  expect(api.calls()).toEqual([
+    'POST /api/v1/auth/login',
+    'GET /api/v1/me',
+    'GET /api/v1/customers/c-1',
+    'GET /api/v1/customers/c-1/accounts',
+    'GET /api/v1/accounts/2/transactions',
+    'GET /api/v1/reports/accounts/2/movements',
+  ])
 
   // Gizli bakiye DOM'da ve ekran okuyucu metninde yoktur.
   await user.click(screen.getByRole('button', { name: 'Bakiyeleri gizle' }))

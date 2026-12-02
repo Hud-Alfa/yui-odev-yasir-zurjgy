@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { AccountCard, type CardTone } from '../../../components/AccountCard/AccountCard'
+import { Link } from 'react-router'
+import { AccountCard } from '../../../components/AccountCard/AccountCard'
 import { Button } from '../../../components/Button/Button'
+import { Icon } from '../../../components/Icon/Icon'
 import { NewAccountTile, type NewAccountTileProps } from '../../../components/NewAccountTile/NewAccountTile'
 import { StatePanel } from '../../../components/StatePanel/StatePanel'
 import type { AccountStatus } from '../../../components/StatusBadge/StatusBadge'
 import { texts } from '../../../texts'
+import { tones } from '../tones'
 import styles from './AccountsView.module.css'
 
 /** API'nin hesap cevabından ekranın kullandığı alanlar. */
@@ -26,27 +29,33 @@ interface AccountsViewProps {
   state: AccountsState
   /** Yoksa yeni hesap kutusu gösterilmez. */
   newAccount?: NewAccountTileProps
+  /** Yeni hesap açılamıyorsa kutunun yerinde gösterilen açıklama. */
+  newAccountBlocked?: string
+  /** Verilirse kartlar bu adrese giden bağlantı olur. */
+  accountPath?: (id: string) => string
+  /** Verilirse bakiye gizleme sayfadaki diğer tutarlarla ortak olur. */
+  balances?: { hidden: boolean; onToggle: () => void }
 }
 
-const tones: CardTone[] = ['bottle', 'forest', 'pebble']
-
-export function AccountsView({ state, newAccount }: AccountsViewProps) {
+export function AccountsView({ state, newAccount, newAccountBlocked, accountPath, balances }: AccountsViewProps) {
   const copy = texts.accounts
-  const [balancesHidden, setBalancesHidden] = useState(false)
+  const [ownHidden, setOwnHidden] = useState(false)
+  const balancesHidden = balances?.hidden ?? ownHidden
+  const setBalancesHidden = balances ? balances.onToggle : () => setOwnHidden(!ownHidden)
   const accounts = state.kind === 'ready' ? state.accounts : []
 
   return (
     <div className={styles.view}>
       <div className={`surface ${styles.header}`}>
         <div>
-          <h1 className={styles.title}>{copy.title}</h1>
+          <h2 className={styles.title}>{copy.title}</h2>
           {accounts.length > 0 && <p className={styles.count}>{copy.count(accounts.length)}</p>}
         </div>
         {accounts.length > 0 && (
           <Button
             variant="outline"
             icon={balancesHidden ? 'eye' : 'eyeOff'}
-            onClick={() => setBalancesHidden(!balancesHidden)}
+            onClick={setBalancesHidden}
           >
             {balancesHidden ? copy.showBalances : copy.hideBalances}
           </Button>
@@ -84,21 +93,34 @@ export function AccountsView({ state, newAccount }: AccountsViewProps) {
               {copy.empty}
             </StatePanel>
           )}
-          {(accounts.length > 0 || newAccount) && (
+          {(accounts.length > 0 || newAccount || newAccountBlocked) && (
             <div className={`surface ${styles.accounts}`}>
               <ul className={styles.grid} aria-label={copy.listLabel}>
-                {accounts.map(({ id, ...account }, index) => (
-                  <li key={id} className={styles.item}>
-                    <AccountCard
-                      {...account}
-                      tone={tones[index % tones.length]}
-                      balanceHidden={balancesHidden}
-                    />
-                  </li>
-                ))}
+                {accounts.map(({ id, ...account }, index) => {
+                  const tone = tones[index % tones.length]
+                  const card = <AccountCard {...account} tone={tone} balanceHidden={balancesHidden} />
+                  return (
+                    <li key={id} className={styles.item}>
+                      {accountPath ? (
+                        // Detay sayfası kartı aynı renk düzeniyle göstersin diye sıra rengi taşınır.
+                        <Link className={styles.link} to={accountPath(id)} state={{ tone }}>
+                          {card}
+                        </Link>
+                      ) : (
+                        card
+                      )}
+                    </li>
+                  )
+                })}
                 {newAccount && (
                   <li className={styles.newAccount}>
                     <NewAccountTile {...newAccount} />
+                  </li>
+                )}
+                {!newAccount && newAccountBlocked && (
+                  <li className={`${styles.newAccount} ${styles.blocked}`}>
+                    <Icon name="info" />
+                    <p>{newAccountBlocked}</p>
                   </li>
                 )}
               </ul>

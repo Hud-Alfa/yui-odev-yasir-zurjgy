@@ -39,6 +39,14 @@ export async function listAccounts(
   return accounts.every((account) => account !== null) ? { ok: true, data: accounts } : invalidResponse
 }
 
+/** 404: hesap yok ya da kullanıcıya kapalı; hangisi olduğu söylenmez. */
+export async function getAccount(session: Session, id: string, signal?: AbortSignal): Promise<ApiResult<Account>> {
+  const result = await request('GET', `/api/v1/accounts/${encodeURIComponent(id)}`, { session, signal })
+  if (!result.ok) return result
+  const account = toAccount(result.data)
+  return account ? { ok: true, data: account } : invalidResponse
+}
+
 /** Idempotency-Key yok; çağıran otomatik tekrar etmemeli. */
 export const openAccount = (session: Session, customerId: string) =>
   request('POST', accountsPath(customerId), { session, body: { currency: 'TRY' } })

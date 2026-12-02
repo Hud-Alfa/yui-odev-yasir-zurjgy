@@ -13,7 +13,7 @@ export interface SignedIn {
 }
 
 const navItems: Record<User['role'], { to: string; label: string; icon: IconName }[]> = {
-  Customer: [{ to: '/accounts', label: texts.accounts.title, icon: 'wallet' }],
+  Customer: [{ to: '/accounts', label: texts.home.nav, icon: 'home' }],
   Admin: [{ to: '/admin', label: texts.admin.nav, icon: 'user' }],
 }
 

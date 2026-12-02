@@ -1,10 +1,12 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { VerifyEmail } from '../features/auth/VerifyEmail/VerifyEmail'
-import { AccountsPage } from './AccountsPage'
+import { AccountDetailPage } from './AccountDetailPage'
 import { AdminPage } from './AdminPage'
 import { AuthPage } from './AuthPage'
 import { NotFoundPage, UnexpectedErrorPage } from './ErrorPage'
+import { HomePage } from './HomePage'
 import { ProtectedLayout } from './ProtectedLayout'
+import { TransactionPage } from './TransactionPage'
 
 // Koşul build'de sabit false olur; dinamik import ve sahte veri paketten çıkar.
 const previewRoutes: RouteObject[] = import.meta.env.DEV
@@ -28,7 +30,11 @@ export const routes: RouteObject[] = [
       { path: '/verify-email', element: <VerifyEmail /> },
       {
         element: <ProtectedLayout allow="Customer" />,
-        children: [{ path: '/accounts', element: <AccountsPage /> }],
+        children: [
+          { path: '/accounts', element: <HomePage /> },
+          { path: '/accounts/:id', element: <AccountDetailPage /> },
+          { path: '/transactions/:reference', element: <TransactionPage /> },
+        ],
       },
       {
         element: <ProtectedLayout allow="Admin" />,

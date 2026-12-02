@@ -24,3 +24,6 @@ export function formFailure<Values>(error: ApiError, messages: FieldErrors<Value
   }
   return { message: errorMessage(error) }
 }
+
+/** 404 ve kimlik biçimi hatası (400) aynı "bulunamadı" ile gösterilir; kaydın var olup olmadığı ima edilmez. */
+export const isMissing = (error: ApiError) => error.kind === 'http' && (error.status === 404 || error.status === 400)

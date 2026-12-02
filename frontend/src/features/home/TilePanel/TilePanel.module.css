@@ -1,0 +1,16 @@
+.panel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--text-md);
+  line-height: var(--line-md);
+}
+
+.muted {
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}

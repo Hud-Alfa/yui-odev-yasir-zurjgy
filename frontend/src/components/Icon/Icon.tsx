@@ -4,7 +4,16 @@ const circle = 'M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z'
 const eye = 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5ZM12.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z'
 
 const paths = {
+  arrowIn: 'M14.5 5.5l-9 9M5.5 8v6.5H12',
+  arrowOut: 'M5.5 14.5l9-9M8 5.5h6.5V12',
   check: `${circle}M6.75 10.25 9 12.5l4.25-4.75`,
+  chevronDown: 'M5.5 8 10 12.5 14.5 8',
+  chevronLeft: 'M12 5.5 7.5 10l4.5 4.5',
+  chevronUp: 'M5.5 12 10 7.5l4.5 4.5',
+  clock: `${circle}M10 6v4l2.75 1.75`,
+  close: 'M5.5 5.5l9 9M14.5 5.5l-9 9',
+  edit: 'M12.5 4.5l3 3L7 16H4v-3ZM10.5 6.5l3 3',
+  home: 'M3.5 9 10 3.5 16.5 9M5 7.75V16h10V7.75M8.25 16v-4.5h3.5V16',
   error: `${circle}M10 6.5v4M10 13.25v.01`,
   eye,
   eyeOff: `${eye}M4 3l12 14`,

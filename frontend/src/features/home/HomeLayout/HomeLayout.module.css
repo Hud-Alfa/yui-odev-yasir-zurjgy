@@ -1,0 +1,79 @@
+/* Kutular arası boşluk her yönde aynı adımdır (--space-4). */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.toolbar,
+.add,
+.controlsButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.hint {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--color-text-secondary);
+}
+
+.grid {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.tile[draggable='true'] {
+  cursor: grab;
+}
+
+@container (width >= 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .full {
+    grid-column: 1 / -1;
+  }
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  outline: 1px dashed var(--color-input-border);
+  outline-offset: -1px;
+}
+
+.controlsTitle {
+  font-weight: 600;
+}

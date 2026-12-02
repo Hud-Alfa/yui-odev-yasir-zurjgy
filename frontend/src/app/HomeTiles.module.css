@@ -1,0 +1,47 @@
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--touch-target);
+  color: var(--color-primary-text);
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  font-weight: 600;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+
+.totals dt {
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  color: var(--color-text-secondary);
+}
+
+.totals dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.greeting {
+  font-size: var(--text-xl);
+  line-height: var(--line-xl);
+  overflow-wrap: anywhere;
+}
+
+.picker {
+  max-width: 360px;
+}

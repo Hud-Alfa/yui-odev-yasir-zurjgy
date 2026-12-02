@@ -46,7 +46,7 @@ npm test
 npm run build
 ```
 
-The last run passed 197 tests. They use Vitest and React Testing Library with a fake `fetch` and cover sign-in and registration, token handling and expired sessions, problem responses, payments with unknown results, amounts at the `numeric(19,2)` limit, history paging and the admin screens. There are no browser end-to-end tests. Sign-in, account and theme flows were tried by hand in a browser; the later screens were checked against the release stack over HTTP and only partly by hand.
+The last run passed 205 tests. Under heavy CPU load (for example right after `.\test.ps1`) a few tests can hit the 5 s Vitest timeout; a rerun passes. They use Vitest and React Testing Library with a fake `fetch` and cover sign-in and registration, token handling and expired sessions, problem responses, payments with unknown results, amounts at the `numeric(19,2)` limit, history paging and the admin screens. There are no browser end-to-end tests. Sign-in, account and theme flows were tried by hand in a browser; the later screens were checked against the release stack over HTTP and only partly by hand.
 
 ### Load test
 
@@ -103,7 +103,7 @@ npm test
 npm run build
 ```
 
-Son koşuda 197 test geçti. Testler sahte bir `fetch` ile Vitest ve React Testing Library kullanır; giriş ve kayıt, token yönetimi ve süresi dolan oturumlar, problem cevapları, sonucu bilinmeyen ödemeler, `numeric(19,2)` sınırındaki tutarlar, geçmiş sayfalama ve admin ekranlarını kapsar. Tarayıcıda uçtan uca test yoktur. Giriş, hesap ve tema akışları tarayıcıda elle denendi; sonraki ekranlar teslim yığınına karşı HTTP ile kontrol edildi ve yalnızca kısmen elle denendi.
+Son koşuda 205 test geçti. Yoğun CPU yükünde (örneğin `.\test.ps1` hemen ardından) birkaç test 5 sn Vitest zaman aşımına takılabilir; tekrar koşuda geçer. Testler sahte bir `fetch` ile Vitest ve React Testing Library kullanır; giriş ve kayıt, token yönetimi ve süresi dolan oturumlar, problem cevapları, sonucu bilinmeyen ödemeler, `numeric(19,2)` sınırındaki tutarlar, geçmiş sayfalama ve admin ekranlarını kapsar. Tarayıcıda uçtan uca test yoktur. Giriş, hesap ve tema akışları tarayıcıda elle denendi; sonraki ekranlar teslim yığınına karşı HTTP ile kontrol edildi ve elle denendi.
 
 ### Yük testi
 

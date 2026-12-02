@@ -100,7 +100,7 @@ Time limits: `lock_timeout` 3 s, command timeout 10 s, TX2 limit 20 s, recovery 
 
 The frontend talks only to the public API; it has no business rules of its own beyond input checks.
 
-- **Customer:** register, verify the email code, sign in, dashboard with account cards, total balance and income/expense chart, open an account, account detail with filtered and paged history, transaction detail, transfer, deposit and withdrawal with PIN confirmation, reports for all or one account, PIN setup, personal limit and profile settings, light and dark theme.
+- **Customer:** register, verify the email code, sign in, dashboard with account cards, total balance and income/expense chart, open an account, account detail with filtered and paged history, a history page for one account at a time, transaction detail, transfer, deposit and withdrawal with PIN confirmation, reports for all or one account, PIN setup, personal limit and profile settings, light and dark theme.
 - **Admin:** customer lists by status with approve, reject, suspend and reactivate, account active/passive, system reports (summary, daily/weekly/monthly periods, transaction statistics). Admins cannot start payments.
 
 Implementation notes:
@@ -210,7 +210,7 @@ Süre sınırları: `lock_timeout` 3 sn, komut zaman aşımı 10 sn, TX2 sınır
 
 Frontend yalnızca açık API ile konuşur; girdi kontrolleri dışında kendi iş kuralı yoktur.
 
-- **Müşteri:** kayıt, e-posta kodu doğrulama, giriş; hesap kartları, toplam bakiye ve gelir/gider grafiği olan panel; hesap açma; filtreli ve sayfalı geçmişiyle hesap detayı; işlem detayı; PIN onaylı transfer, yükleme ve çekme; tüm hesaplar veya tek hesap için raporlar; PIN kurma, kişisel limit ve profil ayarları; açık ve koyu tema.
+- **Müşteri:** kayıt, e-posta kodu doğrulama, giriş; hesap kartları, toplam bakiye ve gelir/gider grafiği olan panel; hesap açma; filtreli ve sayfalı geçmişiyle hesap detayı; hesap seçerek geçmiş sayfası; işlem detayı; PIN onaylı transfer, yükleme ve çekme; tüm hesaplar veya tek hesap için raporlar; PIN kurma, kişisel limit ve profil ayarları; açık ve koyu tema.
 - **Admin:** duruma göre müşteri listeleri ve onaylama, reddetme, askıya alma, yeniden açma; hesabı aktif/pasif yapma; sistem raporları (özet, günlük/haftalık/aylık dönemler, işlem istatistikleri). Adminler ödeme başlatamaz.
 
 Uygulama notları:

@@ -6,6 +6,8 @@
 
 PaySync is an application for customer accounts and money transfers. The backend uses .NET 10 and PostgreSQL 18; the frontend uses React, TypeScript and Vite.
 
+Documentation (English and Turkish): [architecture](docs/architecture.md), [API](docs/api.md), [database](docs/database.md), [security and limitations](docs/security.md), [testing](docs/testing.md).
+
 ### Backend
 
 #### Requirements
@@ -140,6 +142,8 @@ npm run build
 ## Türkçe
 
 PaySync, müşteri hesapları ve para transferleri için geliştirilmiş bir uygulamadır. Backend .NET 10 ve PostgreSQL 18, frontend React, TypeScript ve Vite kullanır.
+
+Dokümanlar (İngilizce ve Türkçe): [mimari](docs/architecture.md), [API](docs/api.md), [veritabanı](docs/database.md), [güvenlik ve sınırlar](docs/security.md), [testler](docs/testing.md).
 
 ### Backend
 

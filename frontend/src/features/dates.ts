@@ -23,6 +23,13 @@ export function nextDay(day: string): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** "2026-12-02" → önceki gün. */
+export function previousDay(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() - 1)
+  return date.toISOString().slice(0, 10)
+}
+
 /**
  * Günün İstanbul'daki başlangıç anı (endpoint 30 saat farkıyla bir an ister).
  * shortcut: Türkiye 2016'dan beri yaz saati uygulamadan +03:00; kural değişirse Intl ile hesaplanmalı.
@@ -38,4 +45,9 @@ export const formatDateTime = (instant: string) => {
 }
 
 /** İstanbul gününden ("2026-12-01") ay adı; öğlen kullanılır ki saat farkı günü kaydırmasın. */
+const dayName = new Intl.DateTimeFormat('tr-TR', { timeZone, dateStyle: 'medium' })
+
+/** İstanbul günü ("2026-12-01"), örneğin "1 Ara 2026". */
+export const formatDay = (day: string) => dayName.format(new Date(`${day}T12:00:00Z`))
+
 export const formatMonth = (day: string) => monthName.format(new Date(`${day}T12:00:00Z`))

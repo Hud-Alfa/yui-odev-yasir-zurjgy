@@ -6,6 +6,7 @@ const eye = 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5ZM12.5 10a2.5 2.5 0 1 1-5 0 2.
 const paths = {
   arrowIn: 'M14.5 5.5l-9 9M5.5 8v6.5H12',
   arrowOut: 'M5.5 14.5l9-9M8 5.5h6.5V12',
+  chart: 'M3.5 16.5h13M6.5 13.5v-4M10 13.5v-8M13.5 13.5V11',
   check: `${circle}M6.75 10.25 9 12.5l4.25-4.75`,
   chevronDown: 'M5.5 8 10 12.5 14.5 8',
   chevronLeft: 'M12 5.5 7.5 10l4.5 4.5',

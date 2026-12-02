@@ -1,0 +1,45 @@
+.tabs,
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Dar ekranda sekmeler kırılmaz, yatay kayar. */
+.list {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-surface);
+  overflow-x: auto;
+}
+
+.tab {
+  flex: 1 0 auto;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--line-sm);
+  cursor: pointer;
+  transition: background-color var(--duration-feedback) var(--ease), color var(--duration-feedback) var(--ease);
+}
+
+.tab[aria-selected='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .tab[aria-selected='false']:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    color: var(--color-text);
+  }
+}

@@ -38,7 +38,7 @@ const messages = texts.auth.validation
 
 // Kurallar RegisterRequest, CustomerProfileInput ve Identity ayarlarıyla aynı; son sözü API söyler.
 const emailPattern = /^[A-Za-z0-9_%+'-]+(\.[A-Za-z0-9_%+'-]+)*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/
-const phonePattern = /^\+[1-9][0-9]{7,14}$/
+export const phonePattern = /^\+[1-9][0-9]{7,14}$/
 
 /** Kayıttaki e-posta kuralı; boş da geçersiz sayılır. */
 export function emailError(email: string): string | undefined {

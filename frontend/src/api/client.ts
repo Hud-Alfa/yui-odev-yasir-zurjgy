@@ -88,7 +88,7 @@ interface RequestOptions {
 
 /** Otomatik tekrar yapmaz. Hata fırlatmaz; sonucu ApiResult olarak döndürür. */
 export async function request(
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
   path: string,
   { body, session, token = session?.token, signal: callerSignal, idempotencyKey }: RequestOptions = {},
 ): Promise<ApiResult<unknown>> {

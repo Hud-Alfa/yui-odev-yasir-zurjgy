@@ -7,6 +7,7 @@ import { NotFoundPage, UnexpectedErrorPage } from './ErrorPage'
 import { HomePage } from './HomePage'
 import { PaymentPage } from './PaymentPage'
 import { ProtectedLayout } from './ProtectedLayout'
+import { ReportsPage } from './ReportsPage'
 import { SettingsPage } from './SettingsPage'
 import { TransactionPage } from './TransactionPage'
 
@@ -44,7 +45,10 @@ export const routes: RouteObject[] = [
       },
       {
         element: <ProtectedLayout allow="Admin" />,
-        children: [{ path: '/admin', element: <AdminPage /> }],
+        children: [
+          { path: '/admin', element: <AdminPage /> },
+          { path: '/admin/reports', element: <ReportsPage /> },
+        ],
       },
       ...previewRoutes,
       { path: '*', element: <NotFoundPage /> },

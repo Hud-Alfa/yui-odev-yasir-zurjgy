@@ -55,54 +55,57 @@
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --color-background: #f5f5f0;
+  /* K54: yüzeyler nötr; yeşil yalnızca birincil düğme, aktif menü, olumlu tutar ve odakta. */
+  --color-background: #f5f5f3;
   --color-surface: #ffffff;
+  --color-surface-active: #eef0ee;
   --color-primary: #17483b;
   --color-primary-hover: #0d2923;
   --color-on-primary: #ffffff;
-  --color-text: #17231f;
-  --color-text-secondary: #656a64;
+  --color-text: #1b1f1d;
+  --color-text-secondary: #5c625f;
   --color-primary-text: #17483b;
-  --color-border: #e2e3dc;
-  --color-input-border: #7f857f;
+  --color-border: #e3e4e1;
+  --color-input-border: #7c827f;
   --color-success: #1b6e46;
   --color-error: #b3261e;
   --color-warning: #8a5300;
   --color-focus: #17483b;
 
-  --glass-background: rgb(255 255 255 / 72%);
-  --shadow-panel: 0 16px 40px rgb(13 41 35 / 12%);
-  --shadow-surface: 0 1px 2px rgb(23 35 31 / 4%), 0 8px 24px rgb(23 35 31 / 6%);
+  --glass-background: rgb(255 255 255 / 76%);
+  --shadow-panel: 0 12px 32px rgb(27 31 29 / 8%);
+  --shadow-surface: 0 1px 2px rgb(27 31 29 / 4%), 0 4px 16px rgb(27 31 29 / 4%);
   --logo-tile: transparent;
 
-  --backdrop-a: color-mix(in srgb, #d1d1c9 40%, #f5f5f0);
-  --backdrop-b: color-mix(in srgb, #d1d1c9 72%, #f5f5f0);
-  --backdrop-c: color-mix(in srgb, #2c7863 20%, #f5f5f0);
+  --backdrop-a: #ededea;
+  --backdrop-b: #e6e7e3;
+  --backdrop-c: #f0f0ee;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --color-background: #111b18;
-  --color-surface: #1c3029;
+  --color-background: #111417;
+  --color-surface: #1a1e22;
+  --color-surface-active: #23282d;
   --color-primary: #2c7863;
   --color-primary-hover: #17483b;
   --color-on-primary: #f3f2eb;
-  --color-text: #f3f2eb;
-  --color-text-secondary: #a9b0aa;
-  --color-primary-text: #5fb89c;
-  --color-border: #304139;
-  --color-input-border: #74877d;
+  --color-text: #eceeef;
+  --color-text-secondary: #a2a8ad;
+  --color-primary-text: #6cc2a2;
+  --color-border: #2b3035;
+  --color-input-border: #6f7880;
   --color-success: #74d0a0;
   --color-error: #ff9b8a;
   --color-warning: #f0be5a;
-  --color-focus: #5fb89c;
+  --color-focus: #6cc2a2;
 
-  --glass-background: rgb(28 48 41 / 80%);
-  --shadow-panel: 0 16px 40px rgb(0 0 0 / 32%);
-  --shadow-surface: 0 1px 2px rgb(0 0 0 / 16%), 0 8px 24px rgb(0 0 0 / 20%);
+  --glass-background: rgb(26 30 34 / 82%);
+  --shadow-panel: 0 12px 32px rgb(0 0 0 / 28%);
+  --shadow-surface: 0 1px 2px rgb(0 0 0 / 20%);
   --logo-tile: #f5f5f0;
 
-  --backdrop-a: #17231f;
-  --backdrop-b: #1c3029;
-  --backdrop-c: color-mix(in srgb, #17483b 60%, #111b18);
+  --backdrop-a: #15191c;
+  --backdrop-b: #181c20;
+  --backdrop-c: #14171a;
 }

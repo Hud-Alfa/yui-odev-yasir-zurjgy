@@ -64,8 +64,16 @@ button {
   min-width: 0;
   padding: var(--space-4);
   border-radius: var(--radius-panel);
+  border: 1px solid var(--color-border);
   background: var(--color-surface);
   box-shadow: var(--shadow-surface);
+}
+
+/* Telefonda yer kazanmak için 16 px; daha geniş ekranda kartlar 20 px iç boşlukla nefes alır. */
+@media (min-width: 640px) {
+  .surface {
+    padding: var(--space-5);
+  }
 }
 
 .visually-hidden {

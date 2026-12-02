@@ -5,6 +5,7 @@ import { AccountCard, type CardTone } from '../components/AccountCard/AccountCar
 import { Button } from '../components/Button/Button'
 import { Icon } from '../components/Icon/Icon'
 import { StatePanel } from '../components/StatePanel/StatePanel'
+import { MovementReport } from '../features/accounts/MovementReport/MovementReport'
 import { tones } from '../features/accounts/tones'
 import { QuickLinks } from '../features/payments/QuickLinks'
 import { errorMessage, isMissing } from '../features/errorMessage'
@@ -76,6 +77,7 @@ export function AccountDetailPage() {
             </div>
           )}
           <AccountHistory session={session} accountId={account.data.id} />
+          <MovementReport session={session} accountId={account.data.id} />
         </>
       )}
     </div>

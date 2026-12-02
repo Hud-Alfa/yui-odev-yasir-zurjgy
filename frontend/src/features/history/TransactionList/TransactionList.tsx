@@ -16,12 +16,13 @@ interface TransactionListProps {
   items: AccountTransaction[]
   amountsHidden?: boolean
   listRef?: Ref<HTMLUListElement>
+  label?: string
 }
 
 /** Her satır işlem detayına giden bir bağlantıdır; yön ve durum renkle birlikte metin ve ikonla da yazılır. */
-export function TransactionList({ items, amountsHidden = false, listRef }: TransactionListProps) {
+export function TransactionList({ items, amountsHidden = false, listRef, label = copy.listLabel }: TransactionListProps) {
   return (
-    <ul className={styles.list} aria-label={copy.listLabel} ref={listRef}>
+    <ul className={styles.list} aria-label={label} ref={listRef}>
       {items.map((item) => {
         const incoming = item.direction === 'Credit'
         return (

@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet, useNavigate } from 'react-router'
-import { AppShell } from '../components/AppShell/AppShell'
-import type { IconName } from '../components/Icon/Icon'
+import { AppShell, type NavGroup } from '../components/AppShell/AppShell'
 import { homePath, signOut } from '../features/auth/session'
 import { getSessionState, setNotice, type Session, type User, useSessionState } from '../storage/session'
 import { texts } from '../texts'
@@ -12,13 +11,31 @@ export interface SignedIn {
   user: User
 }
 
-const navItems: Record<User['role'], { to: string; label: string; icon: IconName }[]> = {
+const sections = texts.shell.sections
+
+// Yalnızca var olan rotalar; ödeme sayfaları hesabı kendi içinde seçtirir.
+const navGroups: Record<User['role'], NavGroup[]> = {
   Customer: [
-    { to: '/accounts', label: texts.home.nav, icon: 'home' },
-    { to: '/payments/transfer', label: texts.payments.titles.transfer, icon: 'arrowOut' },
-    { to: '/settings', label: texts.settings.nav, icon: 'user' },
+    { label: sections.home, items: [{ to: '/accounts', label: texts.home.nav, icon: 'home' }] },
+    {
+      label: sections.payments,
+      items: [
+        { to: '/payments/transfer', label: texts.payments.titles.transfer, icon: 'arrowOut' },
+        { to: '/payments/deposit', label: texts.payments.titles.deposit, icon: 'arrowIn' },
+        { to: '/payments/withdrawal', label: texts.payments.titles.withdrawal, icon: 'wallet' },
+      ],
+    },
+    { label: sections.account, items: [{ to: '/settings', label: texts.settings.nav, icon: 'user' }] },
   ],
-  Admin: [{ to: '/admin', label: texts.admin.nav, icon: 'user' }],
+  Admin: [
+    {
+      label: texts.admin.section,
+      items: [
+        { to: '/admin', label: texts.admin.nav, icon: 'user', end: true },
+        { to: '/admin/reports', label: texts.reports.nav, icon: 'chart' },
+      ],
+    },
+  ],
 }
 
 function SignInRedirect() {
@@ -39,7 +56,12 @@ export function ProtectedLayout({ allow }: { allow: User['role'] }) {
 
   // key: başka bir oturumda sayfa sıfırdan kurulur, önceki kullanıcının verisi kalmaz.
   return (
-    <AppShell navItems={navItems[allow]} email={user.email} onSignOut={() => void signOut()}>
+    <AppShell
+      navGroups={navGroups[allow]}
+      email={user.email}
+      role={texts.shell.role[allow]}
+      onSignOut={() => void signOut()}
+    >
       <Outlet key={session.id} context={{ session, user } satisfies SignedIn} />
     </AppShell>
   )

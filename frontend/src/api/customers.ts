@@ -14,46 +14,109 @@ export async function getFirstName(
     : invalidResponse
 }
 
-export interface PendingCustomer {
+export const customerStatuses = ['PendingApproval', 'Active', 'Rejected', 'Suspended'] as const
+export type CustomerStatus = (typeof customerStatuses)[number]
+
+export interface CustomerRow {
   id: string
   email: string
   firstName: string
   lastName: string
   createdAt: string
+  status: CustomerStatus
 }
 
-const isPendingCustomer = (value: unknown): value is PendingCustomer =>
+const isCustomerRow = (value: unknown): value is CustomerRow =>
   isRecord(value) &&
-  ['id', 'email', 'firstName', 'lastName', 'createdAt'].every((key) => typeof value[key] === 'string')
+  ['id', 'email', 'firstName', 'lastName', 'createdAt'].every((key) => typeof value[key] === 'string') &&
+  customerStatuses.includes(value.status as CustomerStatus)
 
-/** Endpoint 9: en eski kayıt önce; bir sayfadan fazlası varsa hasNext döner. */
-export async function listPendingCustomers(
+export const customerPageSize = 100
+
+/** Endpoint 9. Bekleyenler en eskiden işlenir, diğer durumlarda en yeni kayıt önce gelir. */
+export async function listCustomers(
   session: Session,
+  status: CustomerStatus,
+  page: number,
   signal?: AbortSignal,
-): Promise<ApiResult<{ items: PendingCustomer[]; hasNext: boolean }>> {
-  const query = new URLSearchParams({ status: 'PendingApproval', sort: 'createdAt', page: '1', pageSize: '100' })
+): Promise<ApiResult<{ items: CustomerRow[]; hasNext: boolean }>> {
+  const query = new URLSearchParams({
+    status,
+    sort: status === 'PendingApproval' ? 'createdAt' : '-createdAt',
+    page: String(page),
+    pageSize: String(customerPageSize),
+  })
   const result = await request('GET', `/api/v1/customers?${query}`, { session, signal })
   if (!result.ok) return result
   const data = result.data
   if (!isRecord(data) || !Array.isArray(data.items) || typeof data.hasNext !== 'boolean') return invalidResponse
   // Kişisel veriden yalnızca ekranda gösterilen alanlar tutulur.
-  const items = data.items.filter(isPendingCustomer).map(({ id, email, firstName, lastName, createdAt }) => ({
+  const items = data.items.filter(isCustomerRow).map(({ id, email, firstName, lastName, createdAt, status }) => ({
     id,
     email,
     firstName,
     lastName,
     createdAt,
+    status,
   }))
   return items.length === data.items.length ? { ok: true, data: { items, hasNext: data.hasNext } } : invalidResponse
 }
 
-/** Endpoint 12-13; cevaptaki profil kullanılmaz, satır listeden düşer. */
-export async function decideCustomer(
+export type CustomerAction = 'approve' | 'reject' | 'suspend' | 'reactivate'
+
+/** Endpoint 12-15; onay dışındakiler gerekçe ister. Cevaptaki profil kullanılmaz, satır listeden düşer. */
+export async function changeCustomerStatus(
   session: Session,
   id: string,
-  decision: { approve: true } | { approve: false; reason: string },
+  action: CustomerAction,
+  reason?: string,
 ): Promise<ApiResult<undefined>> {
-  const path = `/api/v1/customers/${encodeURIComponent(id)}/${decision.approve ? 'approve' : 'reject'}`
-  const result = await request('POST', path, { session, body: decision.approve ? undefined : { reason: decision.reason } })
+  const path = `/api/v1/customers/${encodeURIComponent(id)}/${action}`
+  const result = await request('POST', path, { session, body: action === 'approve' ? undefined : { reason } })
   return result.ok ? { ok: true, data: undefined } : result
+}
+
+export interface ProfileValues {
+  firstName: string
+  lastName: string
+  /** Boşsa null gider; telefon kaldırılır. */
+  phone: string | null
+}
+
+export interface Profile extends ProfileValues {
+  version: number
+}
+
+// Profilden yalnızca düzenlenen alanlar tutulur.
+function toProfile(data: unknown): Profile | null {
+  if (!isRecord(data)) return null
+  const { firstName, lastName, phone, version } = data
+  return typeof firstName === 'string' &&
+    typeof lastName === 'string' &&
+    (phone === null || phone === undefined || typeof phone === 'string') &&
+    typeof version === 'number'
+    ? { firstName, lastName, phone: phone ?? null, version }
+    : null
+}
+
+/** Endpoint 10; müşteri yalnızca kendi profilini okur. */
+export async function getProfile(session: Session, customerId: string, signal?: AbortSignal): Promise<ApiResult<Profile>> {
+  const result = await request('GET', `/api/v1/customers/${encodeURIComponent(customerId)}`, { session, signal })
+  if (!result.ok) return result
+  const profile = toProfile(result.data)
+  return profile ? { ok: true, data: profile } : invalidResponse
+}
+
+/** Endpoint 11; version eşleşmezse 409 CONCURRENCY_CONFLICT. */
+export async function updateProfile(
+  session: Session,
+  customerId: string,
+  values: ProfileValues,
+  version: number,
+): Promise<ApiResult<Profile>> {
+  const path = `/api/v1/customers/${encodeURIComponent(customerId)}`
+  const result = await request('PUT', path, { session, body: { ...values, version } })
+  if (!result.ok) return result
+  const profile = toProfile(result.data)
+  return profile ? { ok: true, data: profile } : invalidResponse
 }

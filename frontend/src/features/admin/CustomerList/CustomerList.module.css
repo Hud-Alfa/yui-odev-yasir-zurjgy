@@ -1,6 +1,8 @@
-.list {
+/* Satırlar kenara kadar ayırıcı çizgi alsın diye dikey boşluk satırdadır. */
+ul.list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  padding-block: 0;
 }
 
 .row {
@@ -8,8 +10,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-2);
+  gap: var(--space-3) var(--space-4);
+  padding-block: var(--space-4);
 }
 
 .row + .row {
@@ -18,6 +20,7 @@
 
 .main {
   display: grid;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -33,13 +36,17 @@
   overflow-wrap: anywhere;
 }
 
+.status {
+  color: var(--color-text);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.reject {
+.reason {
   display: grid;
   gap: var(--space-3);
   flex: 1 1 280px;

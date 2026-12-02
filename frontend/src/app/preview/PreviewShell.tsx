@@ -48,8 +48,11 @@ export function PreviewShell() {
   return (
     <>
       <AppShell
-        navItems={[{ to: '/preview/shell', label: texts.accounts.title, icon: 'wallet' }]}
+        navGroups={[
+          { label: texts.shell.sections.home, items: [{ to: '/preview/shell', label: texts.accounts.title, icon: 'wallet' }] },
+        ]}
         email={longEmail}
+        role={texts.shell.role.Customer}
         onSignOut={() => {}}
       >
         <AccountsView

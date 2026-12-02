@@ -8,6 +8,7 @@ import { StatePanel } from '../components/StatePanel/StatePanel'
 import { errorMessage } from '../features/errorMessage'
 import { LimitForm } from '../features/payments/LimitForm'
 import { PinSetup } from '../features/payments/PinSetup'
+import { ProfileSection } from '../features/profile/ProfileSection'
 import styles from '../features/payments/Payments.module.css'
 import type { User } from '../storage/session'
 import { texts } from '../texts'
@@ -20,7 +21,7 @@ const money = (amount: string) => formatAmount(amount) ?? amount
 
 /** Kişisel, sistem ve geçerli limit (K44); değerler her açılışta /me'den okunur. */
 export function SettingsPage() {
-  const { session } = useOutletContext<SignedIn>()
+  const { session, user } = useOutletContext<SignedIn>()
   const load = useCallback((signal: AbortSignal) => getMe(session, signal), [session])
   const [me, retry] = useResource(load)
   const [pinOpen, setPinOpen] = useState(false)
@@ -35,6 +36,8 @@ export function SettingsPage() {
       <div className={`surface ${pageStyles.header}`}>
         <h1 className={pageStyles.title}>{copy.title}</h1>
       </div>
+      {/* Profil /me'den bağımsız yüklenir; biri hata verirse diğeri çalışır. */}
+      {user.customerId && <ProfileSection session={session} customerId={user.customerId} />}
       {me.kind === 'loading' && !data && (
         <p className={`surface ${pageStyles.muted}`} role="status">
           {copy.loading}

@@ -50,3 +50,17 @@ export async function getAccount(session: Session, id: string, signal?: AbortSig
 /** Idempotency-Key yok; çağıran otomatik tekrar etmemeli. */
 export const openAccount = (session: Session, customerId: string) =>
   request('POST', accountsPath(customerId), { session, body: { currency: 'TRY' } })
+
+/** Endpoint 19 (yalnızca admin); gerekçe zorunlu. Cevaptaki hesap satırın yeni hâlidir. */
+export async function changeAccountStatus(
+  session: Session,
+  id: string,
+  status: 'Active' | 'Passive',
+  reason: string,
+): Promise<ApiResult<Account>> {
+  const path = `/api/v1/accounts/${encodeURIComponent(id)}/status`
+  const result = await request('PATCH', path, { session, body: { status, reason } })
+  if (!result.ok) return result
+  const account = toAccount(result.data)
+  return account ? { ok: true, data: account } : invalidResponse
+}

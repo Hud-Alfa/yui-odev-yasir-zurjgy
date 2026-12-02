@@ -21,6 +21,9 @@ $env:ADMIN_EMAIL = 'admin@load.example.test'
 $env:ADMIN_PASSWORD = New-Secret
 $env:USER_PASSWORD = New-Secret
 $env:PAYSYNC_ADMIN_EMAIL = $env:ADMIN_EMAIL
+# Admin'i compose.release.yaml'daki demo-admin servisi bu bilgilerle oluşturur.
+$env:PAYSYNC_DEMO_ADMIN_EMAIL = $env:ADMIN_EMAIL
+$env:PAYSYNC_DEMO_ADMIN_PASSWORD = $env:ADMIN_PASSWORD
 $env:USERS = "$Users"
 $env:SECONDS = "$Seconds"
 $exit = 1
@@ -28,10 +31,6 @@ $exit = 1
 try {
     docker @compose up -d --build --wait api mailpit
     if ($LASTEXITCODE -ne 0) { throw 'The stack did not start.' }
-
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:ADMIN_PASSWORD))
-    $encoded | docker @compose run --rm -T create-admin
-    if ($LASTEXITCODE -ne 0) { throw 'The admin was not created.' }
 
     docker @compose run --rm k6 run --quiet /scripts/load.js
     $exit = $LASTEXITCODE
@@ -49,7 +48,7 @@ try {
     if ($LASTEXITCODE -ne 0 -and $exit -eq 0) { $exit = $LASTEXITCODE }
 }
 finally {
-    Remove-Item Env:ADMIN_EMAIL, Env:ADMIN_PASSWORD, Env:USER_PASSWORD, Env:PAYSYNC_ADMIN_EMAIL, Env:USERS, Env:SECONDS -ErrorAction SilentlyContinue
+    Remove-Item Env:ADMIN_EMAIL, Env:ADMIN_PASSWORD, Env:USER_PASSWORD, Env:PAYSYNC_ADMIN_EMAIL, Env:PAYSYNC_DEMO_ADMIN_EMAIL, Env:PAYSYNC_DEMO_ADMIN_PASSWORD, Env:USERS, Env:SECONDS -ErrorAction SilentlyContinue
     if (-not $Keep) { docker @compose down --volumes --remove-orphans }
 }
 

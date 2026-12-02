@@ -1,0 +1,235 @@
+// Generated from the PaySync PostgreSQL database after all migrations. Do not edit by hand.
+// Tables, columns, keys, indexes and references only; triggers, functions and grants are in schema.sql.
+
+Project PaySync {
+  database_type: 'PostgreSQL'
+}
+
+Table accounts {
+  id uuid [pk]
+  account_number "character varying(12)" [not null]
+  kind "character varying(10)" [not null]
+  customer_id uuid
+  currency "character(3)" [not null]
+  balance "numeric(19,2)"
+  status "character varying(10)" [not null]
+  version bigint
+  created_at "timestamp with time zone" [not null]
+  updated_at "timestamp with time zone" [not null]
+  closed_at "timestamp with time zone"
+
+  indexes {
+    (account_number) [unique, name: 'uq_accounts_account_number']
+    (currency) [unique, name: 'uq_accounts_system_currency', note: 'WHERE ((kind)::text = \'System\'::text)']
+    (customer_id, created_at, id) [name: 'ix_accounts_customer_id_created_at_id']
+  }
+}
+
+Table audit_logs {
+  id uuid [pk]
+  occurred_at "timestamp with time zone" [not null]
+  actor_user_id uuid
+  action "character varying(60)" [not null]
+  entity_type "character varying(30)"
+  entity_id uuid
+  details jsonb
+  trace_id "character varying(64)" [not null]
+  client_ip inet
+}
+
+Table customers {
+  id uuid [pk]
+  customer_number "character varying(10)" [not null]
+  first_name "character varying(100)" [not null]
+  last_name "character varying(100)" [not null]
+  phone "character varying(16)"
+  status "character varying(20)" [not null]
+  transaction_limit "numeric(19,2)"
+  created_at "timestamp with time zone" [not null]
+  updated_at "timestamp with time zone" [not null]
+
+  indexes {
+    (customer_number) [unique, name: 'uq_customers_customer_number']
+    (status, created_at, id) [name: 'ix_customers_status_created_at_id']
+  }
+}
+
+Table ledger_entries {
+  id uuid [pk]
+  transaction_id uuid [not null]
+  account_id uuid [not null]
+  direction "character varying(6)" [not null]
+  amount "numeric(19,2)" [not null]
+  balance_after "numeric(19,2)"
+  account_version bigint
+  posted_at "timestamp with time zone" [not null]
+
+  indexes {
+    (posted_at) [name: 'ix_ledger_entries_posted_at']
+    (account_id, account_version) [unique, name: 'uq_ledger_entries_account_id_account_version']
+    (account_id, posted_at) [name: 'ix_ledger_entries_account_id_posted_at']
+    (transaction_id, direction) [unique, name: 'uq_ledger_entries_transaction_id_direction']
+  }
+}
+
+Table payment_authorizations {
+  id uuid [pk]
+  user_id uuid [not null]
+  type "character varying(10)" [not null]
+  source_account_id uuid [not null]
+  destination_account_id uuid
+  recipient_masked_name "character varying(210)"
+  amount "numeric(19,2)" [not null]
+  currency "character(3)" [not null]
+  description "character varying(140)"
+  details_hash bytea [not null]
+  hash_version smallint [not null]
+  created_at "timestamp with time zone" [not null]
+  expires_at "timestamp with time zone" [not null]
+  consumed_at "timestamp with time zone"
+}
+
+Table pin_credentials {
+  user_id uuid [pk]
+  pin_hash text
+  pin_key_id "character varying(32)"
+  failed_attempts smallint [not null, default: `0`]
+  locked_at "timestamp with time zone"
+  changed_at "timestamp with time zone"
+}
+
+Table sessions {
+  id uuid [pk]
+  user_id uuid [not null]
+  created_at "timestamp with time zone" [not null]
+  expires_at "timestamp with time zone" [not null]
+  revoked_at "timestamp with time zone"
+  revocation_reason "character varying(30)"
+}
+
+Table transactions {
+  id uuid [pk]
+  reference_number "character varying(25)" [not null]
+  type "character varying(10)" [not null]
+  status "character varying(10)" [not null]
+  initiated_by_user_id uuid [not null]
+  authorization_id uuid
+  idempotency_key "character varying(64)"
+  request_hash bytea [not null]
+  hash_version smallint [not null]
+  source_account_id uuid
+  destination_account_id uuid
+  amount "numeric(19,2)" [not null]
+  currency "character(3)" [not null]
+  description "character varying(140)"
+  error_code "character varying(50)"
+  created_at "timestamp with time zone" [not null]
+  completed_at "timestamp with time zone"
+
+  indexes {
+    (created_at) [name: 'ix_transactions_created_at']
+    (initiated_by_user_id, idempotency_key) [unique, name: 'uq_transactions_initiated_by_user_id_idempotency_key']
+    (authorization_id) [unique, name: 'uq_transactions_authorization_id']
+    (reference_number) [unique, name: 'uq_transactions_reference_number']
+    (source_account_id, created_at, id) [name: 'ix_transactions_source_account_id_created_at_id']
+    (created_at, id) [name: 'ix_transactions_pending_created_at_id', note: 'WHERE ((status)::text = \'Pending\'::text)']
+    (destination_account_id, created_at, id) [name: 'ix_transactions_destination_account_id_created_at_id']
+  }
+}
+
+Table user_claims {
+  id integer [pk, increment]
+  user_id uuid [not null]
+  claim_type text
+  claim_value text
+
+  indexes {
+    (user_id) [name: 'ix_user_claims_user_id']
+  }
+}
+
+Table user_logins {
+  login_provider text [not null]
+  provider_key text [not null]
+  provider_display_name text
+  user_id uuid [not null]
+
+  indexes {
+    (login_provider, provider_key) [pk]
+    (user_id) [name: 'ix_user_logins_user_id']
+  }
+}
+
+Table user_tokens {
+  user_id uuid [not null]
+  login_provider text [not null]
+  name text [not null]
+  value text
+
+  indexes {
+    (user_id, login_provider, name) [pk]
+  }
+}
+
+Table users {
+  id uuid [pk]
+  customer_id uuid
+  role "character varying(10)" [not null]
+  user_name "character varying(256)" [not null]
+  normalized_user_name "character varying(256)" [not null]
+  email "character varying(256)" [not null]
+  normalized_email "character varying(256)" [not null]
+  email_confirmed boolean [not null]
+  password_hash text [not null]
+  security_stamp text [not null]
+  concurrency_stamp text [not null]
+  phone_number text
+  phone_number_confirmed boolean [not null]
+  two_factor_enabled boolean [not null]
+  lockout_end "timestamp with time zone"
+  lockout_enabled boolean [not null]
+  access_failed_count integer [not null]
+
+  indexes {
+    (normalized_email) [unique, name: 'uq_users_normalized_email']
+    (customer_id) [unique, name: 'uq_users_customer_id']
+    (normalized_user_name) [unique, name: 'uq_users_normalized_user_name']
+  }
+}
+
+Table verification_codes {
+  id uuid [pk]
+  user_id uuid [not null]
+  purpose "character varying(20)" [not null]
+  code_hash bytea [not null]
+  code_key_id "character varying(32)" [not null]
+  failed_attempts smallint [not null, default: `0`]
+  created_at "timestamp with time zone" [not null]
+  expires_at "timestamp with time zone" [not null]
+  consumed_at "timestamp with time zone"
+  invalidated_at "timestamp with time zone"
+
+  indexes {
+    (user_id, purpose, created_at) [name: 'ix_verification_codes_user_id_purpose_created_at']
+    (user_id, purpose) [unique, name: 'uq_verification_codes_active', note: 'WHERE ((consumed_at IS NULL) AND (invalidated_at IS NULL))']
+  }
+}
+
+Ref fk_accounts_customers_customer_id: accounts.customer_id > customers.id
+Ref fk_audit_logs_users_actor_user_id: audit_logs.actor_user_id > users.id
+Ref fk_ledger_entries_accounts_account_id: ledger_entries.account_id > accounts.id
+Ref fk_ledger_entries_transactions_transaction_id: ledger_entries.transaction_id > transactions.id
+Ref fk_payment_authorizations_accounts_destination_account_id: payment_authorizations.destination_account_id > accounts.id
+Ref fk_payment_authorizations_accounts_source_account_id: payment_authorizations.source_account_id > accounts.id
+Ref fk_payment_authorizations_users_user_id: payment_authorizations.user_id > users.id
+Ref fk_pin_credentials_users_user_id: pin_credentials.user_id > users.id
+Ref fk_sessions_users_user_id: sessions.user_id > users.id
+Ref fk_transactions_accounts_destination_account_id: transactions.destination_account_id > accounts.id
+Ref fk_transactions_accounts_source_account_id: transactions.source_account_id > accounts.id
+Ref fk_transactions_payment_authorizations_authorization_id: transactions.authorization_id > payment_authorizations.id
+Ref fk_transactions_users_initiated_by_user_id: transactions.initiated_by_user_id > users.id
+Ref fk_user_claims_users_user_id: user_claims.user_id > users.id
+Ref fk_user_logins_users_user_id: user_logins.user_id > users.id
+Ref fk_user_tokens_users_user_id: user_tokens.user_id > users.id
+Ref fk_users_customers_customer_id: users.customer_id > customers.id
+Ref fk_verification_codes_users_user_id: verification_codes.user_id > users.id

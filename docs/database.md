@@ -4,7 +4,7 @@
 
 ## English
 
-PostgreSQL 18. The schema has 13 tables: 9 application tables and 4 ASP.NET Core Identity tables (the planned closure request table is not part of this delivery). The full SQL generated from the migrations is in [schema.sql](schema.sql); database roles and base privileges are in `backend/db/`. This diagram leaves out the Identity helper tables, and `ledger_entries` also holds the system account's side of deposits and withdrawals.
+PostgreSQL 18. The schema has 13 tables: 9 application tables and 4 ASP.NET Core Identity tables (the planned closure request table is not part of this delivery). The full SQL generated from the migrations is in [schema.sql](schema.sql). [schema.dbml](schema.dbml) has the same tables, keys, indexes and references in DBML for diagram tools such as dbdiagram.io, which cannot read the triggers and functions in the SQL file. Database roles and base privileges are in `backend/db/`. This diagram leaves out the Identity helper tables, and `ledger_entries` also holds the system account's side of deposits and withdrawals.
 
 ```mermaid
 erDiagram
@@ -24,6 +24,10 @@ erDiagram
     accounts ||--o{ ledger_entries : records
     users |o--o{ audit_logs : acts
 ```
+
+![Full database diagram](dbschema.png)
+
+The full diagram (13 tables), drawn with dbdiagram.io from [schema.dbml](schema.dbml).
 
 ### Integrity rules
 
@@ -60,7 +64,11 @@ The cache was warmer in the second run, so the indexes do not explain the whole 
 
 ## Türkçe
 
-PostgreSQL 18. Şemada 13 tablo vardır: 9 uygulama tablosu ve 4 ASP.NET Core Identity tablosu (planlanan kapatma talebi tablosu bu teslimde yok). Migration'lardan üretilen SQL'in tamamı [schema.sql](schema.sql) dosyasındadır; veritabanı rolleri ve temel yetkiler `backend/db/` altındadır. İngilizce bölümdeki diyagram Identity yardımcı tablolarını göstermez; `ledger_entries` ayrıca yükleme ve çekmelerde sistem hesabı tarafını da tutar.
+PostgreSQL 18. Şemada 13 tablo vardır: 9 uygulama tablosu ve 4 ASP.NET Core Identity tablosu (planlanan kapatma talebi tablosu bu teslimde yok). Migration'lardan üretilen SQL'in tamamı [schema.sql](schema.sql) dosyasındadır. [schema.dbml](schema.dbml) aynı tabloları, anahtarları, indeksleri ve ilişkileri dbdiagram.io gibi diyagram araçları için DBML biçiminde içerir; bu araçlar SQL dosyasındaki trigger ve fonksiyonları okuyamaz. Veritabanı rolleri ve temel yetkiler `backend/db/` altındadır. İngilizce bölümdeki diyagram Identity yardımcı tablolarını göstermez; `ledger_entries` ayrıca yükleme ve çekmelerde sistem hesabı tarafını da tutar.
+
+![Tam veritabanı diyagramı](dbschema.png)
+
+Tam diyagram (13 tablo, [schema.dbml](schema.dbml) dosyasından dbdiagram.io ile çizildi).
 
 ### Bütünlük kuralları
 

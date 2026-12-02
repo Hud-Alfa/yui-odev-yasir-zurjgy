@@ -5,7 +5,7 @@ import { RouterProvider } from 'react-router/dom'
 import { routes } from '../../src/app/routes'
 import { activateSession, createSession, type User } from '../../src/storage/session'
 
-export const customer: User = { email: 'ada@paysync.example', role: 'Customer', customerId: 'c-1', customerStatus: 'Active' }
+export const customer: User = { userId: 'u-1', email: 'ada@paysync.example', role: 'Customer', customerId: 'c-1', customerStatus: 'Active' }
 
 export const account = (id: string, balance = '0.00', status = 'Active') => ({
   id,

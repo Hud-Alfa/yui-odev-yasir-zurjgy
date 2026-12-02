@@ -12,7 +12,7 @@ import { HomeLayout } from '../features/home/HomeLayout/HomeLayout'
 import { readLayout, saveLayout, type Tile, type TileType } from '../features/home/layout'
 import { texts } from '../texts'
 import styles from './HomeTiles.module.css'
-import { MonthSummaryTile, RecentTransactionsTile } from './HomeTiles'
+import { MonthSummaryTile, QuickActionsTile, RecentTransactionsTile } from './HomeTiles'
 import type { SignedIn } from './ProtectedLayout'
 import { useResource } from './useResource'
 
@@ -118,6 +118,14 @@ export function HomePage() {
                   }
                 : undefined
             }
+          />
+        )
+      case 'quick':
+        return (
+          <QuickActionsTile
+            userId={user.userId}
+            accountId={selected?.status === 'Active' ? selected.id : undefined}
+            active={user.customerStatus === 'Active'}
           />
         )
       case 'total':

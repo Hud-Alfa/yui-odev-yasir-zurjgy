@@ -33,22 +33,34 @@ export const resendEmailCode = (email: string) =>
 export const logout = (token: string) =>
   request('POST', '/api/v1/auth/logout', { token, signal: AbortSignal.timeout(10_000) })
 
-export async function getMe(session: Session): Promise<ApiResult<User>> {
-  const result = await request('GET', '/api/v1/me', { session })
+const pinStatuses: unknown[] = ['NotSet', 'Set', 'Locked']
+
+export async function getMe(session: Session, signal?: AbortSignal): Promise<ApiResult<User>> {
+  const result = await request('GET', '/api/v1/me', { session, signal })
   if (!result.ok) return result
   const { data } = result
   if (
     !isRecord(data) ||
+    typeof data.userId !== 'string' ||
     typeof data.email !== 'string' ||
     (data.role !== 'Customer' && data.role !== 'Admin')
   ) {
     return invalidResponse
   }
-  const user: User = { email: data.email, role: data.role }
+  const user: User = { userId: data.userId, email: data.email, role: data.role }
   if (data.role === 'Customer') {
     if (typeof data.customerId !== 'string' || typeof data.customerStatus !== 'string') return invalidResponse
     user.customerId = data.customerId
     user.customerStatus = data.customerStatus
+    if (pinStatuses.includes(data.pinStatus)) user.pinStatus = data.pinStatus as User['pinStatus']
+    const { transactionLimit, systemMaxTransactionLimit, effectiveTransactionLimit } = data
+    if (
+      (transactionLimit === null || typeof transactionLimit === 'string') &&
+      typeof systemMaxTransactionLimit === 'string' &&
+      typeof effectiveTransactionLimit === 'string'
+    ) {
+      user.limits = { personal: transactionLimit, system: systemMaxTransactionLimit, effective: effectiveTransactionLimit }
+    }
   }
   return { ok: true, data: user }
 }

@@ -6,6 +6,7 @@ import { Button } from '../components/Button/Button'
 import { Icon } from '../components/Icon/Icon'
 import { StatePanel } from '../components/StatePanel/StatePanel'
 import { tones } from '../features/accounts/tones'
+import { QuickLinks } from '../features/payments/QuickLinks'
 import { errorMessage, isMissing } from '../features/errorMessage'
 import { texts } from '../texts'
 import { AccountHistory } from './AccountHistory'
@@ -69,6 +70,11 @@ export function AccountDetailPage() {
           <div className={`surface ${styles.card}`}>
             <AccountCard {...account.data} tone={tone} balanceHidden={false} />
           </div>
+          {account.data.status === 'Active' && (
+            <div className="surface">
+              <QuickLinks accountId={account.data.id} label={texts.payments.quick} />
+            </div>
+          )}
           <AccountHistory session={session} accountId={account.data.id} />
         </>
       )}

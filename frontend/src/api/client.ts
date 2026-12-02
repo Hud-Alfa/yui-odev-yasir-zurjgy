@@ -16,6 +16,10 @@ export type ApiError =
       /** Doğrulama hatası olan alanların adları; sunucunun İngilizce mesajları gösterilmez. */
       fields: string[]
       retryAfter?: number
+      /** Yalnızca PIN_INCORRECT cevabında. */
+      remainingAttempts?: number
+      /** Kayıtlı başarısız para işleminin numarası. */
+      transactionReference?: string
     }
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError }
@@ -78,13 +82,15 @@ interface RequestOptions {
   /** Yalnızca çıkış için: oturum bittikten sonra eski token'la gönderilir. */
   token?: string
   signal?: AbortSignal
+  /** Yalnızca yüklemede: aynı anahtar, tekrarda aynı işlemi döndürür. */
+  idempotencyKey?: string
 }
 
 /** Otomatik tekrar yapmaz. Hata fırlatmaz; sonucu ApiResult olarak döndürür. */
 export async function request(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   path: string,
-  { body, session, token = session?.token, signal: callerSignal }: RequestOptions = {},
+  { body, session, token = session?.token, signal: callerSignal, idempotencyKey }: RequestOptions = {},
 ): Promise<ApiResult<unknown>> {
   if (!apiOrigin) return failure({ kind: 'config' })
   const url = new URL(path, apiOrigin)
@@ -101,6 +107,7 @@ export async function request(
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   const signals = [session?.signal, callerSignal].filter((item) => item !== undefined)
   const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
   const lost = () => failure(signal?.aborted ? { kind: 'aborted' } : { kind: 'network' })
@@ -141,5 +148,7 @@ export async function request(
     traceId: typeof problem.traceId === 'string' ? problem.traceId : undefined,
     fields: isRecord(problem.errors) ? Object.keys(problem.errors) : [],
     retryAfter,
+    remainingAttempts: typeof problem.remainingAttempts === 'number' ? problem.remainingAttempts : undefined,
+    transactionReference: typeof problem.transactionReference === 'string' ? problem.transactionReference : undefined,
   })
 }

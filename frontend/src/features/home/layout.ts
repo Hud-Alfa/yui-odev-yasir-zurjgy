@@ -1,6 +1,6 @@
 import { isRecord } from '../../api/client'
 
-export const tileTypes = ['accounts', 'total', 'distribution', 'recent', 'month'] as const
+export const tileTypes = ['accounts', 'total', 'distribution', 'recent', 'month', 'quick'] as const
 export type TileType = (typeof tileTypes)[number]
 export type TileWidth = 'half' | 'full'
 export interface Tile {
@@ -14,6 +14,7 @@ export const defaultLayout: readonly Tile[] = [
   { type: 'distribution', width: 'half' },
   { type: 'recent', width: 'half' },
   { type: 'month', width: 'half' },
+  { type: 'quick', width: 'full' },
 ]
 
 const key = 'paysync.home'

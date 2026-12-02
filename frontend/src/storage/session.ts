@@ -1,10 +1,21 @@
 import { useSyncExternalStore } from 'react'
 
+export interface Limits {
+  /** Kişisel limit yoksa null. */
+  personal: string | null
+  system: string
+  effective: string
+}
+
 export interface User {
+  userId: string
   email: string
   role: 'Customer' | 'Admin'
   customerId?: string
   customerStatus?: string
+  /** Girişteki değerdir; PIN ve limit ekranları /me'yi yeniden okur. */
+  pinStatus?: 'NotSet' | 'Set' | 'Locked'
+  limits?: Limits
 }
 
 /** Bir girişin token'ı. Oturum bitince signal iptal olur; o oturumun istekleri ve geç cevapları düşer. */

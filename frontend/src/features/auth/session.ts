@@ -1,5 +1,6 @@
 import { getMe, login, logout } from '../../api/auth'
 import type { ApiResult } from '../../api/client'
+import { clearPending, keepPendingOnlyFor } from '../payments/rules'
 import {
   activateSession,
   createSession,
@@ -18,6 +19,7 @@ export async function signIn(email: string, password: string): Promise<ApiResult
   const session = createSession(token.data)
   const me = await getMe(session)
   if (me.ok) {
+    keepPendingOnlyFor(me.data.userId)
     activateSession(session, me.data)
   } else {
     // Sunucuda açılan oturum boşta kalmasın.
@@ -31,6 +33,7 @@ export async function signIn(email: string, password: string): Promise<ApiResult
 export async function signOut() {
   const { session } = getSessionState()
   if (!session) return
+  clearPending()
   endSession(session, 'signedOut')
   const result = await logout(session.token)
   // 401: sunucudaki oturum zaten kapalı.

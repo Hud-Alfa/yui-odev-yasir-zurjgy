@@ -8,6 +8,9 @@ import { formatMonth, monthRange } from '../features/dates'
 import { errorMessage } from '../features/errorMessage'
 import { TransactionList } from '../features/history/TransactionList/TransactionList'
 import { Muted, TilePanel } from '../features/home/TilePanel/TilePanel'
+import { paymentPath } from '../features/payments/paths'
+import { QuickLinks } from '../features/payments/QuickLinks'
+import { readPending } from '../features/payments/rules'
 import type { Session } from '../storage/session'
 import { texts } from '../texts'
 import styles from './HomeTiles.module.css'
@@ -121,6 +124,28 @@ export function MonthSummaryTile({ session, account, listKind, hidden }: TilePro
         </>
       ) : (
         <TileState resource={totals} title={title} onRetry={retry} />
+      )}
+    </TilePanel>
+  )
+}
+
+/** Para gönder / Yükle / Çek; sonucu belirsiz işlem varsa önce ona yönlendirir. */
+export function QuickActionsTile({ userId, accountId, active }: { userId: string; accountId?: string; active: boolean }) {
+  const [pending] = useState(() => readPending(userId))
+  const title = copy.tileTitles.quick
+  return (
+    <TilePanel title={title}>
+      {!active ? (
+        <Muted>{texts.payments.quickBlocked}</Muted>
+      ) : (
+        <>
+          {pending && (
+            <Link className={styles.link} to={paymentPath('authorizationId' in pending ? 'transfer' : 'deposit')}>
+              {texts.payments.pendingLink}
+            </Link>
+          )}
+          <QuickLinks accountId={accountId} label={title} />
+        </>
       )}
     </TilePanel>
   )

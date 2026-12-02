@@ -58,7 +58,7 @@ function toAccount(value: unknown): TransactionAccount | undefined | null {
   return { accountNumber: value.accountNumber, maskedName: value.maskedName }
 }
 
-function toTransaction(value: unknown): Transaction | null {
+export function toTransaction(value: unknown): Transaction | null {
   if (!isRecord(value)) return null
   const { reference, type, status, amount, currency, createdAt, description, completedAt } = value
   const sourceAccount = toAccount(value.sourceAccount)

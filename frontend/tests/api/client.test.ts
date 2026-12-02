@@ -12,7 +12,7 @@ import {
 } from '../../src/storage/session'
 import { deferred, fakeApi, networkError, problem, reply } from '../fakeApi'
 
-const customer = { email: 'ada@paysync.example', role: 'Customer', customerId: 'c-1', customerStatus: 'Active' } as const
+const customer = { userId: 'u-1', email: 'ada@paysync.example', role: 'Customer', customerId: 'c-1', customerStatus: 'Active' } as const
 
 function signedIn(token = 'token-a') {
   const session = createSession(token)

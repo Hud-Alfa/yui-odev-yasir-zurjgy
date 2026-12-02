@@ -5,7 +5,9 @@ import { AdminPage } from './AdminPage'
 import { AuthPage } from './AuthPage'
 import { NotFoundPage, UnexpectedErrorPage } from './ErrorPage'
 import { HomePage } from './HomePage'
+import { PaymentPage } from './PaymentPage'
 import { ProtectedLayout } from './ProtectedLayout'
+import { SettingsPage } from './SettingsPage'
 import { TransactionPage } from './TransactionPage'
 
 // Koşul build'de sabit false olur; dinamik import ve sahte veri paketten çıkar.
@@ -34,6 +36,10 @@ export const routes: RouteObject[] = [
           { path: '/accounts', element: <HomePage /> },
           { path: '/accounts/:id', element: <AccountDetailPage /> },
           { path: '/transactions/:reference', element: <TransactionPage /> },
+          { path: '/payments/transfer', element: <PaymentPage kind="transfer" key="transfer" /> },
+          { path: '/payments/deposit', element: <PaymentPage kind="deposit" key="deposit" /> },
+          { path: '/payments/withdrawal', element: <PaymentPage kind="withdrawal" key="withdrawal" /> },
+          { path: '/settings', element: <SettingsPage /> },
         ],
       },
       {

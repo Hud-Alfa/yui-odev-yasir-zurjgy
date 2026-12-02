@@ -115,7 +115,7 @@ it('moves a tile with the keyboard, announces it and saves only the layout', asy
   await user.click(screen.getByRole('button', { name: 'Hesap kartları: Kaldır' }))
   await user.click(screen.getByRole('button', { name: 'Kaydet' }))
 
-  expect(tileNames()).toEqual(['Hesap dağılımı', 'Toplam bakiye', 'Son işlemler', 'Bu ayın özeti'])
+  expect(tileNames()).toEqual(['Hesap dağılımı', 'Toplam bakiye', 'Son işlemler', 'Bu ayın özeti', 'Hızlı işlemler'])
   expect(JSON.parse(localStorage.getItem('paysync.home')!)).toEqual({
     version: 1,
     tiles: [
@@ -123,6 +123,7 @@ it('moves a tile with the keyboard, announces it and saves only the layout', asy
       { type: 'total', width: 'half' },
       { type: 'recent', width: 'full' },
       { type: 'month', width: 'half' },
+      { type: 'quick', width: 'full' },
     ],
   })
   // Tarayıcı deposunda kimlik, bakiye veya işlem yok; yalnızca izinli anahtarlar.
@@ -136,7 +137,7 @@ it('throws the changes away on cancel and offers an empty state when every tile 
   const { user } = openSignedIn('/accounts')
   await screen.findAllByRole('article')
   await user.click(screen.getByRole('button', { name: 'Düzenle' }))
-  for (const name of ['Hesap kartları', 'Toplam bakiye', 'Hesap dağılımı', 'Son işlemler', 'Bu ayın özeti']) {
+  for (const name of ['Hesap kartları', 'Toplam bakiye', 'Hesap dağılımı', 'Son işlemler', 'Bu ayın özeti', 'Hızlı işlemler']) {
     await user.click(screen.getByRole('button', { name: `${name}: Kaldır` }))
   }
   expect(screen.getByRole('heading', { name: 'Ana sayfada kutu yok' })).toBeInTheDocument()
@@ -144,7 +145,7 @@ it('throws the changes away on cancel and offers an empty state when every tile 
   expect(tileNames()).toEqual(['Toplam bakiye'])
 
   await user.click(screen.getByRole('button', { name: 'Vazgeç' }))
-  expect(tileNames()).toHaveLength(5)
+  expect(tileNames()).toHaveLength(6)
   expect(screen.getByRole('button', { name: 'Düzenle' })).toHaveFocus()
   expect(localStorage.getItem('paysync.home')).toBeNull()
 })
@@ -158,7 +159,7 @@ it.each([
   home([account('1')])
   openSignedIn('/accounts')
   await screen.findAllByRole('article')
-  expect(tileNames()).toEqual(['Hesap kartları', 'Toplam bakiye', 'Hesap dağılımı', 'Son işlemler', 'Bu ayın özeti'])
+  expect(tileNames()).toEqual(['Hesap kartları', 'Toplam bakiye', 'Hesap dağılımı', 'Son işlemler', 'Bu ayın özeti', 'Hızlı işlemler'])
 })
 
 it('opens a saved layout on the next visit and can go back to the default', async () => {
@@ -170,5 +171,5 @@ it('opens a saved layout on the next visit and can go back to the default', asyn
   await user.click(screen.getByRole('button', { name: 'Düzenle' }))
   await user.click(screen.getByRole('button', { name: 'Varsayılana dön' }))
   await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-  expect(tileNames()).toHaveLength(5)
+  expect(tileNames()).toHaveLength(6)
 })
